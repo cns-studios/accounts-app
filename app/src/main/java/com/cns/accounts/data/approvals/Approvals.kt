@@ -85,16 +85,16 @@ class Approvals(
         if (user == null || !isApproverFor(user)) {
             _pending.value = emptyList()
             notifier.dismissApprovalsExcept(emptySet(), since)
-            _approverElsewhere.value = if (user?.requireAppApproval == true) api.approver().deviceName.orEmpty() else null
+            _approverElsewhere.value = if (user?.requireAppApproval == true && !keys.has(user.id)) {
+                runCatching { api.approverFor(user.id).deviceName.orEmpty() }.getOrNull()
+            } else {
+                null
+            }
+            if (user != null && keys.has(user.id)) checkKeyStillWanted(user.id)
             return
         }
         _approverElsewhere.value = null
-        val server = api.approver()
-        if (!server.enabled || server.deviceId != keys.deviceId(user.id)) {
-            // Turned off (the TOTP fallback, or from the web) or moved to another device.
-            forget(user.id)
-            return
-        }
+        if (!checkKeyStillWanted(user.id)) return
         val pending = api.pendingApprovals()
         // Answered after the app switched accounts: they are the other account's requests.
         if (account.user.value?.id != user.id) return
@@ -104,9 +104,34 @@ class Approvals(
         notifier.dismissApprovalsExcept(pending.mapTo(HashSet()) { it.id }, since)
     }
 
-    /** Whether a pushed request [id] is one for this device to show (it is the approver, and didn't raise it itself). */
-    fun shouldNotify(id: String): Boolean {
-        if (!isApprover.value || id in decidedHere) return false
+    /**
+     * Asks the server whether [userId]'s approval phone is still this one, as that account, and
+     * forgets the local key only on a clear answer for that same account: turned off, or another
+     * phone. A failed call, an answer for another account, an older server that doesn't say whose
+     * the answer is, and phone approval switched off on the server all keep the key. Before this,
+     * a stale profile or a server error deleted keys, and the phone stopped being the approver.
+     * Returns whether the key is still in use.
+     */
+    private suspend fun checkKeyStillWanted(userId: Long): Boolean {
+        val server = try {
+            api.approverFor(userId)
+        } catch (e: Exception) {
+            return keys.has(userId)
+        }
+        if (server.userId != userId || !server.available) return keys.has(userId)
+        val gone = !server.enabled || server.deviceId != keys.deviceId(userId)
+        if (gone) forget(userId)
+        return !gone
+    }
+
+    /**
+     * Whether a pushed request [id] is one for this device to show: this phone holds the key of
+     * the account it is for ([userId], from the push; the open account when an older server
+     * doesn't say), and didn't raise it itself.
+     */
+    fun shouldNotify(id: String, userId: Long? = null): Boolean {
+        val approver = if (userId != null) keys.has(userId) else isApprover.value
+        if (!approver || id in decidedHere) return false
         if (ownRequestsInFlight.get() > 0) {
             heldBack = true
             return false
@@ -212,7 +237,7 @@ class Approvals(
      * Turns Require Security App on with this device as the approver. auth-v2 wants the password
      * and a current 2FA code (2FA must be on: it is the way back in if this phone is lost).
      */
-    suspend fun enable(password: String, code: String) {
+    suspend fun enable(password: String, code: String, replace: Boolean = false) {
         val user = account.user.value ?: account.refreshProfile()
         val challenge = api.approverChallenge()
         // Bound to the screen lock when the app lock is on, so a decision needs the owner too.
@@ -221,15 +246,20 @@ class Approvals(
         try {
             if (userAuth) confirmUser()
             val signature = withContext(Dispatchers.Default) { keys.sign(user.id, enrollMessage(user.id, challenge)) }
-            val info = api.enableApprover(key.publicKey, key.attestation, deviceName(), password, code, signature)
+            val info = api.enableApprover(key.publicKey, key.attestation, deviceName(), password, code, signature, replace)
             keys.saveEnrollment(user.id, user.username, info.deviceId.orEmpty())
         } catch (e: Throwable) {
             keys.remove(user.id)
             throw e
         }
         keyChanges.update { it + 1 }
+        _approverElsewhere.value = null
         runCatching { account.refreshProfile() }
+        onEnrolled(user.id)
     }
+
+    /** Called after this phone became [userId]'s approval phone (the push token is sent then). */
+    @Volatile var onEnrolled: (Long) -> Unit = {}
 
     /** Turns it off; the server wants that approved too, which this device does itself. */
     suspend fun disable(onWaiting: () -> Unit = {}) {
@@ -291,10 +321,13 @@ class Approvals(
         }
         if (!keys.has(user.id)) return
         keys.rename(user.id, user.username)
-        // A profile fetched just before an enrollment would still say "off"; spare a fresh key.
-        val fresh = System.currentTimeMillis() - keys.enrolledAt(user.id) < FreshEnrollmentMillis
-        if (!user.requireAppApproval && !fresh) forget(user.id)
+        // A cached profile is no proof that phone approval was turned off (sign-in answers used
+        // to say "off" for everyone): only the server's own answer can retire the key.
+        if (!user.requireAppApproval) scope.launch { checkKeyStillWanted(user.id); keyChanges.update { it + 1 } }
     }
+
+    /** Whether this phone holds [userId]'s approval key. */
+    fun hasKey(userId: Long): Boolean = keys.has(userId)
 
     private fun isApproverFor(user: AccountUser?): Boolean = user != null && user.requireAppApproval && keys.has(user.id)
 
@@ -303,9 +336,6 @@ class Approvals(
         return model.replaceFirstChar { it.uppercase() }
     }
 
-    private companion object {
-        const val FreshEnrollmentMillis = 120_000L
-    }
 }
 
 /**

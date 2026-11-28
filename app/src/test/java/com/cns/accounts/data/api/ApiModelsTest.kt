@@ -250,4 +250,23 @@ class ApiModelsTest {
         val sent = VerifyResult.fromJson(JSONObject().put("action", "x").put("code_sent", JSONObject().put("hint", "m•••@gmail.com")))
         assertEquals("m•••@gmail.com", sent.codeSentHint)
     }
+
+    // --- approval phone ---
+
+    @Test
+    fun approverAnswerSaysWhoseItIsAndWhetherApprovalsAreAvailable() {
+        val answer = ApproverInfo.fromJson(
+            JSONObject().put("user_id", 42).put("available", true).put("enabled", true)
+                .put("device", JSONObject().put("id", "d1").put("name", "Pixel 9")),
+        )
+        assertEquals(42L, answer.userId)
+        assertTrue(answer.available)
+        assertEquals("d1", answer.deviceId)
+        // An older server says neither: the app then never acts on the answer.
+        val old = ApproverInfo.fromJson(JSONObject().put("enabled", false))
+        assertNull(old.userId)
+        assertTrue(old.available)
+        val off = ApproverInfo.fromJson(JSONObject().put("user_id", 42).put("available", false).put("enabled", false))
+        assertFalse(off.available)
+    }
 }

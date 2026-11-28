@@ -431,7 +431,7 @@ class LoginViewModel(private val container: AppContainer) : ViewModel() {
                 if (ownUserId != null) approvals.approveOwnSignIn(ownUserId, approval)
                 val done = approvals.awaitDecision(approval) as? ApprovalPoll.Completed
                     ?: throw ApiException(200, "bad_response", "The server did not return a session")
-                handleResult(LoginResult.fromJson(done.json))
+                handleResult(container.api.approvedSignIn(done.json, _uiState.value.username.trim()))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {

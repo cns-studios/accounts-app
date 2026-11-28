@@ -53,6 +53,9 @@ class CnsApi(
     suspend fun loginEmailVerify(loginToken: String, code: String): LoginResult =
         signIn(call("POST", "/api/auth/mobile/login/email/verify", JSONObject().put("login_token", loginToken).put("code", code)))
 
+    /** A sign-in approved on the phone, finished by polling: keeps its device token like any other. */
+    fun approvedSignIn(json: JSONObject, identifier: String?): LoginResult = signIn(json, identifier)
+
     /** Keeps the device token of a finished sign-in for the account (and the typed [identifier]). */
     private fun signIn(json: JSONObject, identifier: String? = null): LoginResult {
         val result = LoginResult.fromJson(json)
@@ -225,6 +228,14 @@ class CnsApi(
 
     suspend fun approver(): ApproverInfo = ApproverInfo.fromJson(authed("GET", "/api/me/approver"))
 
+    /** The approval phone of [userId], asked as that account even when another one is open. */
+    suspend fun approverFor(userId: Long): ApproverInfo = ApproverInfo.fromJson(authedAs(userId, "GET", "/api/me/approver").json())
+
+    /** Tells [userId]'s approval phone (this one) where approval requests go, whichever account is open. */
+    suspend fun setApproverPush(userId: Long, token: String) {
+        authedAs(userId, "PUT", "/api/me/approver/push", RequestBody.Json(JSONObject().put("token", token)))
+    }
+
     /** A single-use enrollment challenge (base64) for this session. */
     suspend fun approverChallenge(): String = authed("POST", "/api/me/approver/challenge").optString("challenge")
 
@@ -235,6 +246,7 @@ class CnsApi(
         password: String,
         code: String,
         signature: String,
+        replace: Boolean = false,
     ): ApproverInfo {
         val body = JSONObject()
             .put("public_key", publicKey)
@@ -243,6 +255,7 @@ class CnsApi(
             .put("password", password)
             .put("code", code)
             .put("signature", signature)
+            .put("replace", replace)
         return ApproverInfo.fromJson(authed("POST", "/api/me/approver", body))
     }
 
@@ -340,6 +353,17 @@ class CnsApi(
             request = (request as? RequestBody.Json)?.let { RequestBody.Json(JSONObject(it.json.toString()).apply { remove("code") }) } ?: request
         }
         return authedOnce(method, path, request).also { if (!it.isSuccessful) throw ApiException.from(it) }
+    }
+
+    /** A bearer call as [userId], with one refresh-and-retry; no "confirm it's you". */
+    private suspend fun authedAs(userId: Long, method: String, path: String, body: RequestBody? = null): HttpResponse {
+        var response = transport.execute(method, path, body, bearerToken = session.accessTokenFor(userId), headers = VerifyCapability)
+        if (response.status == 401) {
+            if (userId == session.activeAccountId.value) session.refresh(staleToken = null)
+            response = transport.execute(method, path, body, bearerToken = session.accessTokenFor(userId), headers = VerifyCapability)
+        }
+        if (!response.isSuccessful) throw ApiException.from(response)
+        return response
     }
 
     private suspend fun authedOnce(method: String, path: String, body: RequestBody?): HttpResponse {

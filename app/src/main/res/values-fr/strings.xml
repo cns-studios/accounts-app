@@ -230,8 +230,8 @@
     <string name="approval_denied">La demande a été refusée dans l\'application CNS Accounts.</string>
     <string name="approval_expired">La demande a expiré avant d\'être approuvée. Réessayez.</string>
     <string name="approval_cancelled">Non confirmée. Rien n\'a été approuvé.</string>
-    <string name="require_app_elsewhere">Les demandes vont à %1$s, pas à cet appareil. Perdu ? Déconnectez-vous, puis connectez-vous avec un code de votre authentificateur pour désactiver ceci.</string>
-    <string name="require_app_elsewhere_unnamed">Les demandes vont à un autre appareil, pas à celui-ci. Perdu ? Déconnectez-vous, puis connectez-vous avec un code de votre authentificateur pour désactiver ceci.</string>
+    <string name="require_app_elsewhere">Les demandes d\'approbation vont à %1$s, pas à ce téléphone. Vous ne l\'avez plus ? Utilisez plutôt ce téléphone.</string>
+    <string name="require_app_elsewhere_unnamed">Les demandes d\'approbation vont à un autre téléphone, pas à celui-ci. Vous ne l\'avez plus ? Utilisez plutôt ce téléphone.</string>
     <string name="approval_waiting">Autorisez ceci sur le téléphone qui approuve vos connexions.</string>
     <string name="require_app_dialog_title">Activer l\'approbation par téléphone</string>
     <string name="require_app_dialog_subtitle">Les connexions et les modifications de votre compte attendront votre approbation sur ce téléphone. Confirmez avec votre mot de passe.</string>
@@ -528,4 +528,9 @@
     <string name="email_signin_subtitle">Pas besoin de mot de passe. Nous vous envoyons un code par e-mail.</string>
     <string name="email_signin_note">L\'e-mail de votre compte. S\'il correspond, nous y envoyons le code.</string>
     <string name="email_signin_sent_maybe">Si %1$s est l\'e-mail de ce compte, nous y avons envoyé un code à 6 chiffres.</string>
+    <string name="require_app_move">Utiliser ce téléphone pour les approbations</string>
+    <string name="require_app_move_text">Les demandes d\'approbation arriveront alors sur ce téléphone. Confirmez avec votre mot de passe et un code de votre application d\'authentification.</string>
+    <string name="require_app_move_text_password">Les demandes d\'approbation arriveront alors sur ce téléphone. Confirmez avec votre mot de passe.</string>
+    <string name="require_app_moved">Ce téléphone reçoit maintenant vos demandes d\'approbation</string>
+    <string name="signed_out_notice">Vous avez été déconnecté. Veuillez vous reconnecter.</string>
 </resources>

@@ -230,8 +230,8 @@
     <string name="approval_denied">the request was denied in the cns accounts app.</string>
     <string name="approval_expired">the request expired before it was approved. try again.</string>
     <string name="approval_cancelled">not confirmed. nothing was approved.</string>
-    <string name="require_app_elsewhere">requests go to %1$s, not here. lost it? sign out, then sign in w an authenticator code to turn this off</string>
-    <string name="require_app_elsewhere_unnamed">requests go to another device, not here. lost it? sign out, then sign in w an authenticator code to turn this off</string>
+    <string name="require_app_elsewhere">approval requests go to %1$s, not this phone. don\'t have it anymore? use this phone instead</string>
+    <string name="require_app_elsewhere_unnamed">approval requests go to another phone, not this one. don\'t have it anymore? use this phone instead</string>
     <string name="approval_waiting">allow it on the phone that approves ur sign-ins</string>
     <string name="require_app_dialog_title">turn on phone approval</string>
     <string name="require_app_dialog_subtitle">sign-ins and changes to your account will wait for your approval on this phone. confirm with your password.</string>
@@ -528,4 +528,9 @@
     <string name="email_signin_subtitle">no password needed. we send a code to ur email</string>
     <string name="email_signin_note">the email on ur account. if it matches we send the code there</string>
     <string name="email_signin_sent_maybe">if %1$s is the email on this account we sent a 6-digit code there</string>
+    <string name="require_app_move">use this phone for approvals</string>
+    <string name="require_app_move_text">approval requests come to this phone then. confirm w ur password and a code from ur authenticator app</string>
+    <string name="require_app_move_text_password">approval requests come to this phone then. confirm w ur password</string>
+    <string name="require_app_moved">this phone gets ur approval requests now</string>
+    <string name="signed_out_notice">u got signed out. sign in again pls</string>
 </resources>

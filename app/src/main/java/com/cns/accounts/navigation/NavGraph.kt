@@ -356,6 +356,7 @@ private fun SettingsRoute(highlight: String?, onBack: () -> Unit, onOpenRecovery
         onBack = onBack,
         onToggleTwoFactorAuthentication = viewModel::setTwoFactorAuthentication,
         onToggleRequireSecurityApp = viewModel::setRequireSecurityApp,
+        onUseThisPhone = viewModel::useThisPhoneForApprovals,
         onEditUsername = { viewModel.openDialog(SettingsDialogKind.EditUsername) },
         onChangeAvatar = { viewModel.openDialog(SettingsDialogKind.ChangeAvatar) },
         onRemoveAvatar = { viewModel.openDialog(SettingsDialogKind.RemoveAvatar) },

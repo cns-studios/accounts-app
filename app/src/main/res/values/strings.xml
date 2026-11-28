@@ -248,8 +248,8 @@
     <string name="approval_denied">The request was denied in the CNS Accounts app.</string>
     <string name="approval_expired">The request expired before it was approved. Try again.</string>
     <string name="approval_cancelled">Not confirmed. Nothing was approved.</string>
-    <string name="require_app_elsewhere">Requests go to %1$s, not to this device. Lost it? Sign out, then sign in with a code from your authenticator to turn this off.</string>
-    <string name="require_app_elsewhere_unnamed">Requests go to another device, not to this one. Lost it? Sign out, then sign in with a code from your authenticator to turn this off.</string>
+    <string name="require_app_elsewhere">Approval requests go to %1$s, not to this phone. Don\'t have it any more? Use this phone instead.</string>
+    <string name="require_app_elsewhere_unnamed">Approval requests go to another phone, not to this one. Don\'t have it any more? Use this phone instead.</string>
     <string name="approval_waiting">Allow this on the phone that approves your sign-ins.</string>
     <string name="require_app_dialog_title">Turn on phone approval</string>
     <string name="require_app_dialog_subtitle">Sign-ins and changes to your account will wait for your approval on this phone. Confirm with your password.</string>
@@ -555,4 +555,9 @@
     <string name="email_signin_subtitle">No password needed. We send a code to your email.</string>
     <string name="email_signin_note">The email on your account. If it matches, we send the code there.</string>
     <string name="email_signin_sent_maybe">If %1$s is the email on this account, we sent a 6-digit code there.</string>
+    <string name="require_app_move">Use this phone for approvals</string>
+    <string name="require_app_move_text">Approval requests then come to this phone instead. Confirm with your password and a code from your authenticator app.</string>
+    <string name="require_app_move_text_password">Approval requests then come to this phone instead. Confirm with your password.</string>
+    <string name="require_app_moved">This phone now gets your approval requests</string>
+    <string name="signed_out_notice">You were signed out. Please sign in again.</string>
 </resources>

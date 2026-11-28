@@ -81,11 +81,13 @@ class Notifier(private val appContext: Context) {
     fun dismissAccountEvents() = dismiss(AccountTag) { true }
 
     /** A sign-in or change waiting for this app's approval (Require Security App). */
-    fun approvalRequest(id: String) =
+    fun approvalRequest(id: String, userId: Long? = null) =
         post(
             ApprovalChannel, ApprovalTag, id, context.getString(R.string.notify_approval_title), context.getString(R.string.notify_approval_body),
             // Requests expire after two minutes; the push doesn't say exactly when.
             timeoutMillis = ApprovalTimeoutMillis,
+            // Tapping it opens the account the request is for.
+            accountId = userId,
         )
 
     /** A new Sendly device waiting for this app's approval. */
@@ -113,10 +115,11 @@ class Notifier(private val appContext: Context) {
             .forEach { manager.cancel(it.tag, it.id) }
     }
 
-    private fun post(channel: String, tag: String, key: String, title: String, body: String, timeoutMillis: Long? = null) {
+    private fun post(channel: String, tag: String, key: String, title: String, body: String, timeoutMillis: Long? = null, accountId: Long? = null) {
         if (!canPost()) return
         val id = key.hashCode()
         val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            .apply { if (accountId != null) putExtra(AccountExtra, accountId) }
         val pending = PendingIntent.getActivity(context, id, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val notification = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification)
@@ -134,16 +137,18 @@ class Notifier(private val appContext: Context) {
         NotificationManagerCompat.from(context).notify(tag, id, notification)
     }
 
-    private companion object {
-        const val AccountChannel = "account_events"
-        const val ApprovalChannel = "approvals"
-        const val UpdateChannel = "app_updates"
-        const val AccountTag = "account"
-        const val ApprovalTag = "approval"
-        const val SendlyTag = "sendly"
-        const val UpdateTag = "update"
+    companion object {
+        /** The account a notification is about; MainActivity switches to it. */
+        const val AccountExtra = "com.cns.accounts.notification_account"
+        private const val AccountChannel = "account_events"
+        private const val ApprovalChannel = "approvals"
+        private const val UpdateChannel = "app_updates"
+        private const val AccountTag = "account"
+        private const val ApprovalTag = "approval"
+        private const val SendlyTag = "sendly"
+        private const val UpdateTag = "update"
         // What a notification is about (event name or request id), to find it again.
-        const val KeyExtra = "com.cns.accounts.notification_key"
-        const val ApprovalTimeoutMillis = 120_000L
+        private const val KeyExtra = "com.cns.accounts.notification_key"
+        private const val ApprovalTimeoutMillis = 120_000L
     }
 }

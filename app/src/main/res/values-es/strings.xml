@@ -230,8 +230,8 @@
     <string name="approval_denied">La solicitud se denegó en la app CNS Accounts.</string>
     <string name="approval_expired">La solicitud caducó antes de ser aprobada. Inténtalo de nuevo.</string>
     <string name="approval_cancelled">No confirmada. No se aprobó nada.</string>
-    <string name="require_app_elsewhere">Las solicitudes van a %1$s, no a este dispositivo. ¿Lo perdiste? Cierra sesión y entra con un código de tu autenticador para desactivarlo.</string>
-    <string name="require_app_elsewhere_unnamed">Las solicitudes van a otro dispositivo, no a este. ¿Lo perdiste? Cierra sesión y entra con un código de tu autenticador para desactivarlo.</string>
+    <string name="require_app_elsewhere">Las solicitudes de aprobación van a %1$s, no a este teléfono. ¿Ya no lo tienes? Usa este teléfono.</string>
+    <string name="require_app_elsewhere_unnamed">Las solicitudes de aprobación van a otro teléfono, no a este. ¿Ya no lo tienes? Usa este teléfono.</string>
     <string name="approval_waiting">Permítelo en el teléfono que aprueba tus inicios de sesión.</string>
     <string name="require_app_dialog_title">Activar la aprobación en el teléfono</string>
     <string name="require_app_dialog_subtitle">Los inicios de sesión y los cambios en tu cuenta esperarán tu aprobación en este teléfono. Confirma con tu contraseña.</string>
@@ -528,4 +528,9 @@
     <string name="email_signin_subtitle">No necesitas contraseña. Te enviamos un código por correo.</string>
     <string name="email_signin_note">El correo de tu cuenta. Si coincide, te enviamos el código allí.</string>
     <string name="email_signin_sent_maybe">Si %1$s es el correo de esta cuenta, te enviamos allí un código de 6 dígitos.</string>
+    <string name="require_app_move">Usar este teléfono para aprobar</string>
+    <string name="require_app_move_text">Las solicitudes de aprobación llegarán a este teléfono. Confirma con tu contraseña y un código de tu app de autenticación.</string>
+    <string name="require_app_move_text_password">Las solicitudes de aprobación llegarán a este teléfono. Confirma con tu contraseña.</string>
+    <string name="require_app_moved">Este teléfono ya recibe tus solicitudes de aprobación</string>
+    <string name="signed_out_notice">Se cerró tu sesión. Vuelve a iniciar sesión.</string>
 </resources>

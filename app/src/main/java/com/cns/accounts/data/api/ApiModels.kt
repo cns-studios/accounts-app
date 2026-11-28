@@ -234,9 +234,22 @@ data class QrLoginRequest(
 enum class QrLoginRequirement { Approval, Code, Nothing }
 
 /** The account's approver device (`GET /api/me/approver`); [deviceId] is null while it is off. */
-data class ApproverInfo(val enabled: Boolean, val deviceId: String?, val deviceName: String? = null) {
+/**
+ * The account's approval phone as the server sees it. [userId] says whose answer it is (null
+ * from an older server); [available] is false while phone approval is switched off on the
+ * server, which says nothing about the account's own choice.
+ */
+data class ApproverInfo(
+    val enabled: Boolean,
+    val deviceId: String?,
+    val deviceName: String? = null,
+    val userId: Long? = null,
+    val available: Boolean = true,
+) {
     companion object {
         fun fromJson(json: JSONObject) = ApproverInfo(
+            userId = if (json.has("user_id")) json.optLong("user_id") else null,
+            available = json.optBoolean("available", true),
             enabled = json.optBoolean("enabled"),
             deviceId = json.optJSONObject("device")?.optStringOrNull("id"),
             deviceName = json.optJSONObject("device")?.optStringOrNull("name"),

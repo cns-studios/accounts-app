@@ -41,6 +41,13 @@ class PushRegistrar(
     private val preferences: AppPreferences,
     private val scope: CoroutineScope,
 ) {
+    /** The signed-in accounts this phone is the approval phone of; set by the app container. */
+    @Volatile var approverAccounts: () -> List<Long> = { emptyList() }
+
+    // What was last told to auth, so a start of the app (often in the background, for a push)
+    // does not spend a refresh token just to say the same again.
+    private val synced = context.getSharedPreferences("cns_push_sync", Context.MODE_PRIVATE)
+
     val isConfigured: Boolean = listOf(
         BuildConfig.FIREBASE_APP_ID, BuildConfig.FIREBASE_API_KEY, BuildConfig.FIREBASE_PROJECT_ID, BuildConfig.FIREBASE_SENDER_ID,
     ).all { it.isNotBlank() }
@@ -87,9 +94,21 @@ class PushRegistrar(
         if (session.authState.value != AuthState.SignedIn) return
         runCatching {
             val token = knownToken ?: currentToken()
+            val approvers = approverAccounts().sorted()
+            val state = listOf(token, session.activeAccountId.value, preferences.notifications.value, approvers).joinToString("|")
+            val fresh = System.currentTimeMillis() - synced.getLong(SyncedAt, 0L) < ResyncMillis
+            if (knownToken == null && fresh && synced.getString(SyncedState, null) == state) return
             api.registerPush(token, accountEvents = preferences.notifications.value)
-            Log.i(Tag, "push registered with auth: token …${token.takeLast(8)}, account events ${preferences.notifications.value}")
+            // Approval requests reach this phone for each account it approves for, whichever one is open.
+            approvers.forEach { userId -> runCatching { api.setApproverPush(userId, token) } }
+            synced.edit().putString(SyncedState, state).putLong(SyncedAt, System.currentTimeMillis()).apply()
+            Log.i(Tag, "push registered with auth: token …${token.takeLast(8)}, account events ${preferences.notifications.value}, approves for ${approvers.size}")
         }.onFailure { Log.w(Tag, "push registration failed: ${it.message}") }
+    }
+
+    /** This phone just became [userId]'s approval phone: tell auth where its requests go. */
+    fun syncApprover(userId: Long) {
+        scope.launch { runCatching { api.setApproverPush(userId, currentToken()) } }
     }
 
     // firebase-messaging 26 deprecates registration tokens in favour of installation-ID messaging
@@ -104,5 +123,9 @@ class PushRegistrar(
 
     private companion object {
         const val Tag = "CnsPush"
+        const val SyncedState = "state"
+        const val SyncedAt = "at"
+        // Told again at least once a day, in case auth forgot (a token it could not reach).
+        const val ResyncMillis = 24 * 60 * 60 * 1000L
     }
 }

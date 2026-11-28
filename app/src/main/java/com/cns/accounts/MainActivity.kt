@@ -8,6 +8,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.fragment.app.FragmentActivity
 import com.cns.accounts.data.AppLanguage
+import com.cns.accounts.data.push.Notifier
 import com.cns.accounts.navigation.AppRoot
 import com.cns.accounts.ui.lock.Biometrics
 import com.cns.accounts.ui.theme.CNSAccountsTheme
@@ -65,6 +66,12 @@ class MainActivity : FragmentActivity() {
 
     /** A login QR code the camera app (or the accounts site) opened here; Home shows it. */
     private fun openLink(intent: Intent?) {
+        // An approval request for another account signed in here: open that account.
+        val account = intent?.getLongExtra(Notifier.AccountExtra, 0L) ?: 0L
+        if (account != 0L && container.session.accounts.value.any { it.userId == account }) {
+            intent?.removeExtra(Notifier.AccountExtra)
+            container.session.switchTo(account)
+        }
         if (intent?.action != Intent.ACTION_VIEW) return
         val link = intent.dataString ?: return
         if (!container.qrLogins.offer(link)) container.messages.show(R.string.qr_login_not_ours)

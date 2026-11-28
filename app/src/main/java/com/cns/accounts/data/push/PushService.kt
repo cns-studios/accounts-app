@@ -29,7 +29,10 @@ class PushService : FirebaseMessagingService() {
                 if (container.preferences.notifications.value && !muted) container.notifier.accountEvent(event)
             }
             // Every signed-in device gets the push; only the approver can answer it.
-            "approval_request" -> data["id"]?.takeIf(container.approvals::shouldNotify)?.let(container.notifier::approvalRequest)
+            "approval_request" -> {
+                val userId = data["user_id"]?.toLongOrNull()
+                data["id"]?.takeIf { container.approvals.shouldNotify(it, userId) }?.let { container.notifier.approvalRequest(it, userId) }
+            }
             "service_event" -> if (data["event"] == "sendly_enrollment") data["id"]?.let(container.notifier::sendlyEnrollment)
         }
     }

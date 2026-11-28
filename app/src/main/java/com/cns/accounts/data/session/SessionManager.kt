@@ -6,8 +6,11 @@ import com.cns.accounts.data.api.HttpTransport
 import com.cns.accounts.data.api.RequestBody
 import com.cns.accounts.data.api.SessionExpiredException
 import com.cns.accounts.data.api.TokenPair
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -51,6 +54,15 @@ class SessionManager(
 
     /** Every account signed in on this device, in the order they signed in. */
     val accounts: StateFlow<List<SignedInAccount>> = _accounts.asStateFlow()
+
+    private val _signedOutByServer = MutableSharedFlow<Long>(extraBufferCapacity = 4)
+
+    /**
+     * An account the server signed out (its session was ended: a password change, "sign out
+     * everywhere", or a stolen token). Only a definite answer from the server counts; no network
+     * or a server problem keeps the account.
+     */
+    val signedOutByServer: SharedFlow<Long> = _signedOutByServer.asSharedFlow()
 
     private val _addingAccount = MutableStateFlow(false)
 
@@ -117,6 +129,7 @@ class SessionManager(
             // good. Anything else (429, 5xx) is transient - keep the refresh token for the next try.
             if (response.status == 401) {
                 removeAccount(session.userId)
+                _signedOutByServer.tryEmit(session.userId)
                 throw SessionExpiredException()
             }
             throw ApiException.from(response)
@@ -127,6 +140,34 @@ class SessionManager(
         val owner = AccessTokenClaims.parse(tokens.accessToken)?.userId ?: session.userId
         if (book.activeId == owner || book.activeId == session.userId) setAccessToken(tokens)
         tokens.accessToken
+    }
+
+    /**
+     * An access token for [userId], which may be an account other than the one the app shows.
+     * The active account uses its cached token; another account spends its own refresh token
+     * (under the same lock) and the new token is not kept.
+     */
+    suspend fun accessTokenFor(userId: Long): String {
+        if (userId == book.activeId) return accessToken()
+        return refreshMutex.withLock {
+            val session = book.sessions.firstOrNull { it.userId == userId } ?: throw SessionExpiredException()
+            val response = transport.execute(
+                method = "POST",
+                path = "/api/auth/mobile/refresh",
+                body = RequestBody.Json(JSONObject().put("refresh_token", session.refreshToken)),
+            )
+            if (!response.isSuccessful) {
+                if (response.status == 401) {
+                    removeAccount(session.userId)
+                    _signedOutByServer.tryEmit(session.userId)
+                    throw SessionExpiredException()
+                }
+                throw ApiException.from(response)
+            }
+            val tokens = TokenPair.fromJson(response.json())
+            keepRotatedToken(session, tokens)
+            tokens.accessToken
+        }
     }
 
     /** Server-side sign-out is best effort; this always forgets the active account on the device. Another account, if any, takes over. */

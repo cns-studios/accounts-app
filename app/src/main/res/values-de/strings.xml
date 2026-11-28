@@ -248,8 +248,8 @@
     <string name="approval_denied">Die Anfrage wurde in der CNS Accounts App abgelehnt.</string>
     <string name="approval_expired">Die Anfrage ist abgelaufen, bevor sie bestätigt wurde. Versuch es noch einmal.</string>
     <string name="approval_cancelled">Nicht bestätigt. Es wurde nichts freigegeben.</string>
-    <string name="require_app_elsewhere">Anfragen gehen an %1$s, nicht an dieses Gerät. Verloren? Melde dich ab und dann mit einem Code aus deinem Authenticator an, um das auszuschalten.</string>
-    <string name="require_app_elsewhere_unnamed">Anfragen gehen an ein anderes Gerät, nicht an dieses. Verloren? Melde dich ab und dann mit einem Code aus deinem Authenticator an, um das auszuschalten.</string>
+    <string name="require_app_elsewhere">Freigaben gehen an %1$s, nicht an dieses Handy. Hast du es nicht mehr? Nutze stattdessen dieses Handy.</string>
+    <string name="require_app_elsewhere_unnamed">Freigaben gehen an ein anderes Handy, nicht an dieses. Hast du es nicht mehr? Nutze stattdessen dieses Handy.</string>
     <string name="approval_waiting">Erlaube das auf dem Handy, das deine Anmeldungen bestätigt.</string>
     <string name="require_app_dialog_title">Bestätigung per Handy einschalten</string>
     <string name="require_app_dialog_subtitle">Anmeldungen und Änderungen an deinem Konto warten auf deine Freigabe auf diesem Handy. Bestätige mit deinem Passwort.</string>
@@ -555,4 +555,9 @@
     <string name="email_signin_subtitle">Kein Passwort nötig. Wir schicken dir einen Code per E-Mail.</string>
     <string name="email_signin_note">Die E-Mail deines Kontos. Wenn sie passt, schicken wir den Code dorthin.</string>
     <string name="email_signin_sent_maybe">Wenn %1$s die E-Mail dieses Kontos ist, haben wir dorthin einen 6-stelligen Code geschickt.</string>
+    <string name="require_app_move">Dieses Handy für Freigaben nutzen</string>
+    <string name="require_app_move_text">Freigaben kommen dann auf dieses Handy. Bestätige mit deinem Passwort und einem Code aus deiner Authenticator-App.</string>
+    <string name="require_app_move_text_password">Freigaben kommen dann auf dieses Handy. Bestätige mit deinem Passwort.</string>
+    <string name="require_app_moved">Dieses Handy bekommt jetzt deine Freigaben</string>
+    <string name="signed_out_notice">Du wurdest abgemeldet. Bitte melde dich wieder an.</string>
 </resources>

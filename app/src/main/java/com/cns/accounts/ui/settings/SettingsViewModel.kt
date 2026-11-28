@@ -133,6 +133,11 @@ class SettingsViewModel(
             }
         }
     }
+    /** "Use this phone for approvals": phone approval is on, but its key is on another phone (or was lost). */
+    fun useThisPhoneForApprovals() {
+        if (!uiState.value.data.profile.twoFactorEnabled) messages.show(R.string.require_app_needs_2fa) else openDialog(SettingsDialogKind.ReplaceSecurityApp)
+    }
+
     // --- dialogs ---
 
     fun openDialog(kind: SettingsDialogKind) {
@@ -140,7 +145,7 @@ class SettingsViewModel(
         val askForCode = uiState.value.data.profile.twoFactorEnabled && !codeOnDevice
         val values = when (kind) {
             SettingsDialogKind.EditUsername -> listOf(uiState.value.data.profile.name, "")
-            SettingsDialogKind.DisableTwoFactor, SettingsDialogKind.EnableSecurityApp -> if (askForCode) listOf("", "") else listOf("")
+            SettingsDialogKind.DisableTwoFactor, SettingsDialogKind.EnableSecurityApp, SettingsDialogKind.ReplaceSecurityApp -> if (askForCode) listOf("", "") else listOf("")
             // With Require Security App on, the approval replaces the code.
             SettingsDialogKind.DeleteAccount -> if (askForCode && !requireAppOn) listOf("", "") else listOf("")
             SettingsDialogKind.ChangePassword -> listOf("", "", "")
@@ -211,6 +216,12 @@ class SettingsViewModel(
                 switchingRequireApp.value = true
                 run(R.string.require_app_on, onDone = { switchingRequireApp.value = null }) {
                     approvals.enable(password = current.values[0], code = values.getOrNull(1) ?: twoFactorManager.currentCode().orEmpty())
+                }
+            }
+            SettingsDialogKind.ReplaceSecurityApp -> requireFilled(values) {
+                switchingRequireApp.value = true
+                run(R.string.require_app_moved, onDone = { switchingRequireApp.value = null }) {
+                    approvals.enable(password = current.values[0], code = values.getOrNull(1) ?: twoFactorManager.currentCode().orEmpty(), replace = true)
                 }
             }
             // "Confirm it's you" comes up on its own when the change needs it.

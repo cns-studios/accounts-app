@@ -1,6 +1,7 @@
 package com.cns.accounts
 
 import android.content.Context
+import com.cns.accounts.R
 import com.cns.accounts.data.AccountRepository
 import com.cns.accounts.data.AppPreferences
 import com.cns.accounts.data.RecoveryWords
@@ -85,6 +86,10 @@ class AppContainer(context: Context) {
                     (before.map { it.userId } - now.map { it.userId }.toSet()).forEach(account::forget)
                 }
         }
+        // Say so when the server ended a session; the app does not sign anyone out on its own.
+        appScope.launch { session.signedOutByServer.collect { messages.show(R.string.signed_out_notice) } }
+        push.approverAccounts = { session.accounts.value.map { it.userId }.filter(approvals::hasKey) }
+        approvals.onEnrolled = push::syncApprover
         push.start()
         if (appUpdates.enabled) UpdateCheckWorker.schedule(context)
         // Pushes are ids only: reload what they point at.

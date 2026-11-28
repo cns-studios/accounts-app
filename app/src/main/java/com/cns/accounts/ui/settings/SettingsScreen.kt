@@ -26,6 +26,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -85,6 +86,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onToggleTwoFactorAuthentication: (Boolean) -> Unit,
     onToggleRequireSecurityApp: (Boolean) -> Unit,
+    onUseThisPhone: () -> Unit = {},
     onEditUsername: () -> Unit,
     onChangeAvatar: () -> Unit,
     onRemoveAvatar: () -> Unit,
@@ -158,6 +160,7 @@ fun SettingsScreen(
                     toggles = data.toggles,
                     onToggleTwoFactorAuthentication = onToggleTwoFactorAuthentication,
                     onToggleRequireSecurityApp = onToggleRequireSecurityApp,
+                    onUseThisPhone = onUseThisPhone,
                     onSetupRecoveryPhrase = onSetupRecoveryPhrase,
                     onManageEmail = onManageEmail,
                 )
@@ -263,6 +266,7 @@ private fun ToggleGroup(
     toggles: SettingsToggles,
     onToggleTwoFactorAuthentication: (Boolean) -> Unit,
     onToggleRequireSecurityApp: (Boolean) -> Unit,
+    onUseThisPhone: () -> Unit,
     onSetupRecoveryPhrase: () -> Unit,
     onManageEmail: () -> Unit,
 ) {
@@ -289,6 +293,9 @@ private fun ToggleGroup(
                 color = colors.mutedText,
                 style = RequestCaptionText,
             )
+            OutlinedButton(onClick = onUseThisPhone, shape = RoundedCornerShape(11.dp)) {
+                Text(stringResource(R.string.require_app_move), style = RequestMetaText)
+            }
         }
         HorizontalDivider(color = colors.elevatedSurface, thickness = 2.dp)
         Row(
@@ -508,12 +515,20 @@ internal fun SettingsDialogHost(
             onDismissRequest = onDismiss,
             onPrimaryAction = onConfirm,
         )
-        SettingsDialogKind.EnableSecurityApp -> {
+        SettingsDialogKind.EnableSecurityApp, SettingsDialogKind.ReplaceSecurityApp -> {
             val needsCode = dialog.values.size > 1
+            val replace = dialog.kind == SettingsDialogKind.ReplaceSecurityApp
             ActionDialog(
-                title = stringResource(R.string.require_app_dialog_title),
-                subtitle = stringResource(if (needsCode) R.string.require_app_dialog_subtitle_code else R.string.require_app_dialog_subtitle),
-                primaryButtonLabel = stringResource(R.string.turn_on),
+                title = stringResource(if (replace) R.string.require_app_move else R.string.require_app_dialog_title),
+                subtitle = stringResource(
+                    when {
+                        replace && needsCode -> R.string.require_app_move_text
+                        replace -> R.string.require_app_move_text_password
+                        needsCode -> R.string.require_app_dialog_subtitle_code
+                        else -> R.string.require_app_dialog_subtitle
+                    },
+                ),
+                primaryButtonLabel = stringResource(if (replace) R.string.require_app_move else R.string.turn_on),
                 fields = if (needsCode) {
                     fields(R.string.current_password_placeholder to FieldKind.Password, R.string.code_placeholder to FieldKind.Code)
                 } else {
