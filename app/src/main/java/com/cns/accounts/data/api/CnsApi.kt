@@ -53,6 +53,40 @@ class CnsApi(
     suspend fun loginEmailVerify(loginToken: String, code: String): LoginResult =
         signIn(call("POST", "/api/auth/mobile/login/email/verify", JSONObject().put("login_token", loginToken).put("code", code)))
 
+    // --- passkeys ---
+
+    /** A passkey sign-in challenge: its token and the `publicKey` options for Credential Manager. */
+    suspend fun passkeyLoginStart(): PasskeyChallenge {
+        val json = call("POST", "/api/auth/mobile/passkey/start", JSONObject())
+        return PasskeyChallenge(json.optString("login_token"), json.getJSONObject("options").getJSONObject("publicKey"))
+    }
+
+    /** Finishes a passkey sign-in; what the account has on top (approval, a code) still follows. */
+    suspend fun passkeyLoginFinish(loginToken: String, credential: JSONObject): LoginResult {
+        val headers = buildMap {
+            put("X-CNS-Capabilities", "email_code")
+            deviceTokens.latest()?.let { put("X-CNS-Device", it) }
+        }
+        return signIn(call("POST", "/api/auth/mobile/passkey/finish", JSONObject().put("login_token", loginToken).put("credential", credential), headers))
+    }
+
+    suspend fun passkeys(): List<PasskeyInfo> {
+        val list = authed("GET", "/api/me/passkeys").optJSONArray("passkeys") ?: return emptyList()
+        return (0 until list.length()).map { PasskeyInfo.fromJson(list.getJSONObject(it)) }
+    }
+
+    /** The `publicKey` options to make a new passkey. Asks "confirm it's you" first. */
+    suspend fun passkeyRegisterStart(): JSONObject =
+        authed("POST", "/api/me/passkeys/register/start", JSONObject()).getJSONObject("options").getJSONObject("publicKey")
+
+    suspend fun passkeyRegisterFinish(credential: JSONObject): PasskeyInfo =
+        PasskeyInfo.fromJson(authed("POST", "/api/me/passkeys/register/finish", JSONObject().put("credential", credential)))
+
+    /** Removes a passkey. Asks "confirm it's you" first. */
+    suspend fun removePasskey(id: String) {
+        authed("DELETE", "/api/me/passkeys/${encodePath(id)}", JSONObject())
+    }
+
     /** A sign-in approved on the phone, finished by polling: keeps its device token like any other. */
     fun approvedSignIn(json: JSONObject, identifier: String?): LoginResult = signIn(json, identifier)
 
@@ -379,9 +413,17 @@ class CnsApi(
     // --- confirm it's you ---
 
     /** One step: [factor] with [value] (password or code), or with [email] to get an email code, or with [approvalId]. */
-    suspend fun verify(action: String, factor: String, value: String = "", email: String = "", approvalId: String? = null, locale: String = ""): VerifyResult {
+    suspend fun verify(
+        action: String,
+        factor: String,
+        value: String = "",
+        email: String = "",
+        approvalId: String? = null,
+        locale: String = "",
+        credential: JSONObject? = null,
+    ): VerifyResult {
         val body = JSONObject().put("action", action).put("factor", factor).put("value", value).put("email", email)
-            .putOpt("approval_id", approvalId).put("locale", locale)
+            .putOpt("approval_id", approvalId).put("locale", locale).putOpt("credential", credential)
         return VerifyResult.fromJson(authedOnce("POST", "/api/me/verify", RequestBody.Json(body)).also { if (!it.isSuccessful) throw ApiException.from(it) }.json())
     }
 

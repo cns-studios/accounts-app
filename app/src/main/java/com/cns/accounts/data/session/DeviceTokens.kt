@@ -18,12 +18,21 @@ class DeviceTokens(context: Context) {
         if (token.isNullOrBlank()) return
         val edit = prefs.edit()
         for (id in identifiers) if (!id.isNullOrBlank()) edit.putString(key(id), token)
+        edit.putString(LatestKey, token)
         edit.apply()
     }
+
+    /**
+     * The token of the last sign-in on this phone. A passkey sign-in has no typed name to pick a
+     * token by; auth-v2 ignores a token of another account, so this is safe to send.
+     */
+    fun latest(): String? = prefs.getString(LatestKey, null)
 
     private fun key(identifier: String) = identifier.trim().lowercase()
 
     private companion object {
         const val Name = "device_tokens"
+        // Not a username: those can't contain a space.
+        const val LatestKey = "latest sign-in"
     }
 }

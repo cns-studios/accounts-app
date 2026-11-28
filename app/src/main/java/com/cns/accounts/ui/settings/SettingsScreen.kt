@@ -100,6 +100,7 @@ fun SettingsScreen(
     onPickAvatar: () -> Unit,
     modifier: Modifier = Modifier,
     onManageEmail: () -> Unit = {},
+    onManagePasskeys: () -> Unit = {},
     onDialogSecondary: () -> Unit = {},
     onSecurityFactorCelebrated: (String) -> Unit = {},
     highlight: String? = null,
@@ -163,6 +164,7 @@ fun SettingsScreen(
                     onUseThisPhone = onUseThisPhone,
                     onSetupRecoveryPhrase = onSetupRecoveryPhrase,
                     onManageEmail = onManageEmail,
+                    onManagePasskeys = onManagePasskeys,
                 )
             }
             item(key = "account-actions") {
@@ -269,6 +271,7 @@ private fun ToggleGroup(
     onUseThisPhone: () -> Unit,
     onSetupRecoveryPhrase: () -> Unit,
     onManageEmail: () -> Unit,
+    onManagePasskeys: () -> Unit,
 ) {
     val colors = LocalAppColors.current
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -337,6 +340,30 @@ private fun ToggleGroup(
                 contentPadding = PaddingValues(horizontal = 24.dp, vertical = 10.dp),
             ) {
                 Text(stringResource(if (toggles.emailHint != null) R.string.manage else R.string.setup), style = RequestMetaText)
+            }
+        }
+        HorizontalDivider(color = colors.elevatedSurface, thickness = 2.dp)
+        // Signs in with the screen lock instead of the password; the password stays.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(stringResource(R.string.passkeys_label), color = colors.onSurface, style = RequestMetaText)
+                Text(
+                    if (toggles.passkeys == 0) stringResource(R.string.passkeys_none_hint) else if (toggles.passkeys == 1) stringResource(R.string.passkeys_count_one) else stringResource(R.string.passkeys_count, toggles.passkeys),
+                    color = colors.mutedText,
+                    style = RequestCaptionText,
+                )
+            }
+            Button(
+                onClick = onManagePasskeys,
+                shape = RoundedCornerShape(11.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
+                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 10.dp),
+            ) {
+                Text(stringResource(if (toggles.passkeys > 0) R.string.manage else R.string.setup), style = RequestMetaText)
             }
         }
     }
@@ -541,6 +568,18 @@ internal fun SettingsDialogHost(
                 onPrimaryAction = onConfirm,
             )
         }
+        SettingsDialogKind.Passkeys -> ActionDialog(
+            title = stringResource(R.string.passkeys_label),
+            subtitle = stringResource(R.string.passkeys_dialog_text),
+            detail = dialog.hint,
+            primaryButtonLabel = stringResource(R.string.passkey_add),
+            secondaryButtonLabel = if (dialog.hint != null) stringResource(R.string.passkey_remove_on_web) else null,
+            onSecondaryAction = onSecondary,
+            errorText = error,
+            isBusy = dialog.isBusy,
+            onDismissRequest = onDismiss,
+            onPrimaryAction = onConfirm,
+        )
         SettingsDialogKind.AddEmail -> ActionDialog(
             title = stringResource(if (emailHint == null) R.string.email_add_title else R.string.email_change_title),
             subtitle = if (emailHint == null) stringResource(R.string.email_add_subtitle) else stringResource(R.string.email_change_subtitle, emailHint),

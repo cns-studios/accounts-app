@@ -10,6 +10,7 @@ import com.cns.accounts.data.ServiceLinks
 import com.cns.accounts.data.UserMessages
 import com.cns.accounts.data.api.CnsApi
 import com.cns.accounts.data.api.HttpTransport
+import com.cns.accounts.data.passkeys.PasskeyClient
 import com.cns.accounts.data.approvals.ApproverKeys
 import com.cns.accounts.data.approvals.Approvals
 import com.cns.accounts.data.approvals.UserVerification
@@ -58,10 +59,13 @@ class AppContainer(context: Context) {
     val notifier = Notifier(context)
     val push = PushRegistrar(context, api, session, preferences, appScope)
     val verification = UserVerification()
+
+    /** Passkeys through Credential Manager; MainActivity lends it the screen. */
+    val passkeys = PasskeyClient()
     val approvals = Approvals(api, account, ApproverKeys(context), verification, preferences, notifier, appScope)
 
     /** "Confirm it's you" for account changes that need more proof. */
-    val verify = VerifyController(api, approvals, twoFactor, appScope, verificationPrompt)
+    val verify = VerifyController(api, approvals, twoFactor, passkeys, appScope, verificationPrompt)
     val appUpdates = AppUpdates(context, notifier, appScope)
     val serviceLinks = ServiceLinks(
         account, SendlySession(api, account, approvals, secureStore), secureStore, preferences, verification, notifier, appScope,

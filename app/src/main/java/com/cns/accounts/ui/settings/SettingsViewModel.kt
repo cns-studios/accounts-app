@@ -7,13 +7,18 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cns.accounts.AppContainer
+import com.cns.accounts.BuildConfig
 import com.cns.accounts.R
 import com.cns.accounts.data.Profile
 import com.cns.accounts.data.SettingsData
 import com.cns.accounts.data.SettingsToggles
 import com.cns.accounts.data.UserMessage
 import com.cns.accounts.data.api.AccountUser
+import com.cns.accounts.data.api.ApiException
+import com.cns.accounts.data.api.PasskeyInfo
+import com.cns.accounts.data.api.VerificationCancelledException
 import com.cns.accounts.data.authenticator.TwoFactorState
+import com.cns.accounts.data.passkeys.PasskeyCancelledException
 import com.cns.accounts.data.securityStatus
 import com.cns.accounts.data.toUserMessage
 import kotlinx.coroutines.Dispatchers
@@ -78,6 +83,7 @@ class SettingsViewModel(
                     approverElsewhere = approverElsewhere.takeIf { user?.requireAppApproval == true },
                     recoveryPhrase = user?.recoveryPhraseEnabled == true,
                     emailHint = user?.emailHint,
+                    passkeys = user?.passkeys ?: 0,
                 ),
                 newlyCompletedFactors = if (user == null || celebrated == null) {
                     emptySet()
@@ -133,6 +139,52 @@ class SettingsViewModel(
             }
         }
     }
+    /** The Passkeys row: lists them (names and dates) with a button to add one. */
+    fun managePasskeys() {
+        dialog.value = SettingsDialog(SettingsDialogKind.Passkeys, isBusy = true)
+        viewModelScope.launch {
+            val list = runCatching { container.api.passkeys() }.getOrNull()
+            dialog.update { current ->
+                if (current?.kind != SettingsDialogKind.Passkeys) current else current.copy(isBusy = false, hint = list?.let(::describePasskeys))
+            }
+        }
+    }
+
+    private fun describePasskeys(list: List<PasskeyInfo>): String? {
+        if (list.isEmpty()) return null
+        val date = java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM)
+            .withZone(java.time.ZoneId.systemDefault())
+        val unnamed = application.getString(R.string.passkey_default_name)
+        return list.joinToString("\n") { pk ->
+            val added = pk.createdAt?.let { application.getString(R.string.passkey_added_on, date.format(it)) }
+            listOfNotNull(pk.name.ifBlank { unnamed }, added).joinToString(" · ")
+        }
+    }
+
+    /** Makes a passkey on this phone for the account; "confirm it's you" comes first. */
+    private fun addPasskey() {
+        dialog.update { it?.copy(isBusy = true, error = null) }
+        viewModelScope.launch {
+            runCatching {
+                val options = container.api.passkeyRegisterStart()
+                val credential = container.passkeys.create(options)
+                container.api.passkeyRegisterFinish(credential)
+                account.refreshProfile()
+            }.onSuccess {
+                dialog.value = null
+                messages.show(R.string.passkey_added)
+            }.onFailure { error ->
+                when {
+                    error is PasskeyCancelledException || error is VerificationCancelledException -> dialog.update { it?.copy(isBusy = false) }
+                    error is ApiException && error.code == "passkey_exists" -> fail(UserMessage(resId = R.string.passkey_exists))
+                    error is ApiException && error.code == "passkey_limit" -> fail(UserMessage(resId = R.string.passkey_limit))
+                    error is ApiException && error.code.startsWith("passkey") -> fail(UserMessage(resId = R.string.passkey_add_failed))
+                    else -> fail(error.toUserMessage())
+                }
+            }
+        }
+    }
+
     /** "Use this phone for approvals": phone approval is on, but its key is on another phone (or was lost). */
     fun useThisPhoneForApprovals() {
         if (!uiState.value.data.profile.twoFactorEnabled) messages.show(R.string.require_app_needs_2fa) else openDialog(SettingsDialogKind.ReplaceSecurityApp)
@@ -170,6 +222,12 @@ class SettingsViewModel(
         when (current.kind) {
             SettingsDialogKind.AddEmail -> openDialog(SettingsDialogKind.RemoveEmail)
             SettingsDialogKind.ConfirmEmail -> openDialog(SettingsDialogKind.AddEmail)
+            // Removing goes through the website, which lists each passkey with its own button.
+            SettingsDialogKind.Passkeys -> {
+                dialog.value = null
+                val page = android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse("${BuildConfig.CNS_ACCOUNTS_WEB_URL}/dashboard/security#passkeys"))
+                runCatching { application.startActivity(page.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }
             else -> Unit
         }
     }
@@ -218,6 +276,7 @@ class SettingsViewModel(
                     approvals.enable(password = current.values[0], code = values.getOrNull(1) ?: twoFactorManager.currentCode().orEmpty())
                 }
             }
+            SettingsDialogKind.Passkeys -> addPasskey()
             SettingsDialogKind.ReplaceSecurityApp -> requireFilled(values) {
                 switchingRequireApp.value = true
                 run(R.string.require_app_moved, onDone = { switchingRequireApp.value = null }) {

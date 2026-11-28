@@ -28,6 +28,8 @@ data class AccountUser(
     val legal: LegalState? = null,
     /** The account's email as a hint ("m•••@gmail.com"); auth-v2 keeps only a hash of it. */
     val emailHint: String? = null,
+    /** How many passkeys the account has. */
+    val passkeys: Int = 0,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("id", id)
@@ -42,6 +44,7 @@ data class AccountUser(
         .put("recovery_phrase_created_at", recoveryPhraseCreatedAt?.toString() ?: JSONObject.NULL)
         .put("legal", legal?.toJson() ?: JSONObject.NULL)
         .put("email", emailHint?.let { JSONObject().put("hint", it) } ?: JSONObject.NULL)
+        .put("passkeys", passkeys)
 
     companion object {
         fun fromJson(json: JSONObject) = AccountUser(
@@ -57,6 +60,7 @@ data class AccountUser(
             emailHint = json.optJSONObject("email")?.optStringOrNull("hint")?.takeIf { it.isNotBlank() },
             recoveryPhraseCreatedAt = json.optInstant("recovery_phrase_created_at"),
             legal = LegalState.fromJson(json.optJSONObject("legal")),
+            passkeys = json.optInt("passkeys"),
         )
     }
 }
@@ -404,11 +408,33 @@ data class VerificationStatus(val action: String, val level: Int, val satisfied:
 }
 
 /** A step of "confirm it's you": the new status, or [codeSentHint] when an email code went out. */
-data class VerifyResult(val status: VerificationStatus, val codeSentHint: String?) {
+data class VerifyResult(
+    val status: VerificationStatus,
+    val codeSentHint: String?,
+    /** A passkey challenge (the `publicKey` options) when the step asked for one. */
+    val passkeyChallenge: JSONObject? = null,
+) {
     companion object {
         fun fromJson(json: JSONObject) = VerifyResult(
             status = VerificationStatus.fromJson(json),
             codeSentHint = json.optJSONObject("code_sent")?.optStringOrNull("hint"),
+            passkeyChallenge = json.optJSONObject("passkey_challenge")?.optJSONObject("publicKey"),
+        )
+    }
+}
+
+/** A passkey sign-in in progress: [options] go to Credential Manager. */
+data class PasskeyChallenge(val loginToken: String, val options: JSONObject)
+
+/** A passkey of the account. [name] is empty for password managers auth-v2 doesn't know. */
+@Immutable
+data class PasskeyInfo(val id: String, val name: String, val createdAt: Instant?, val lastUsedAt: Instant?) {
+    companion object {
+        fun fromJson(json: JSONObject) = PasskeyInfo(
+            id = json.optString("id"),
+            name = json.optString("name"),
+            createdAt = json.optStringOrNull("created_at")?.let { runCatching { Instant.parse(it) }.getOrNull() },
+            lastUsedAt = json.optStringOrNull("last_used_at")?.let { runCatching { Instant.parse(it) }.getOrNull() },
         )
     }
 }

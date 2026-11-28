@@ -44,11 +44,13 @@ fun VerifyDialog(
             stringResource(R.string.verify_email_text, hint) to DialogField(stringResource(R.string.email_placeholder), state.value, FieldKind.Email)
         state.factor == "email" -> stringResource(R.string.verify_email_code_text, state.codeSentTo.orEmpty()) to DialogField(stringResource(R.string.code_placeholder), state.value, FieldKind.Code)
         state.factor == "totp" -> stringResource(R.string.verify_totp_text) to DialogField(stringResource(R.string.code_placeholder), state.value, FieldKind.Code)
+        state.factor == "passkey" -> stringResource(R.string.verify_passkey_text) to null
         else -> stringResource(if (state.waitingForPhone) R.string.verify_app_waiting else R.string.verify_app_text) to null
     }
     val primary = when {
         state.factor == "email" && state.codeSentTo == null -> stringResource(R.string.verify_send_code)
         state.factor == "app" -> stringResource(R.string.verify_approve)
+        state.factor == "passkey" -> stringResource(R.string.verify_use_passkey)
         else -> stringResource(R.string.verify_confirm)
     }
     ActionDialog(

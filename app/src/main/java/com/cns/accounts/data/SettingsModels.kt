@@ -33,6 +33,8 @@ data class SettingsToggles(
     val recoveryPhrase: Boolean = false,
     /** Not a toggle: the account's email as a hint ("m•••@gmail.com"), null without one. */
     val emailHint: String? = null,
+    /** Not a toggle: how many passkeys the account has. */
+    val passkeys: Int = 0,
 )
 
 @Immutable

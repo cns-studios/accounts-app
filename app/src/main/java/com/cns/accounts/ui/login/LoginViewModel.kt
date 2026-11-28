@@ -5,7 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cns.accounts.AppContainer
 import com.cns.accounts.R
-import com.cns.accounts.data.UnsupportedFeatureException
+import com.cns.accounts.data.passkeys.NoPasskeyException
+import com.cns.accounts.data.passkeys.PasskeyCancelledException
 import com.cns.accounts.data.UserMessage
 import com.cns.accounts.data.api.ApiException
 import com.cns.accounts.data.api.ApprovalChallenge
@@ -348,8 +349,29 @@ class LoginViewModel(private val container: AppContainer) : ViewModel() {
     /** "Continue" on the welcome page (after "Log In" split into Continue / Use Passkey). */
     fun showCredentials() = _uiState.update { it.copy(showCredentials = true, error = null) }
 
-    /** "Use Passkey": auth-v2 has no passkeys yet. */
-    fun usePasskey() = container.messages.show(UnsupportedFeatureException())
+    /**
+     * "Use Passkey": the phone's passkey for CNS Accounts stands in for the password. What the
+     * account has on top (phone approval, a code on a new device) follows like after a password.
+     */
+    fun usePasskey() {
+        if (_uiState.value.isBusy) return
+        _uiState.update { it.copy(isBusy = true, error = null) }
+        viewModelScope.launch {
+            runCatching {
+                val challenge = container.api.passkeyLoginStart()
+                val credential = container.passkeys.get(challenge.options)
+                container.api.passkeyLoginFinish(challenge.loginToken, credential)
+            }.onSuccess(::handleResult).onFailure { error ->
+                _uiState.update { it.copy(isBusy = false) }
+                when {
+                    error is PasskeyCancelledException -> Unit
+                    error is NoPasskeyException -> container.messages.show(R.string.passkey_none, isError = true)
+                    error is ApiException && error.code.startsWith("passkey") -> container.messages.show(R.string.passkey_failed, isError = true)
+                    else -> container.messages.show(error)
+                }
+            }
+        }
+    }
 
     /** "Use a 2FA code instead" while waiting for the approver phone. */
     fun useCodeInstead() {

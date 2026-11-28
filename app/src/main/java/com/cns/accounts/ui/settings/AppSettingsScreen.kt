@@ -1,5 +1,7 @@
 package com.cns.accounts.ui.settings
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
@@ -16,8 +18,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import com.cns.accounts.BuildConfig
 import com.cns.accounts.ui.theme.RequestMetaText
 import com.cns.accounts.ui.theme.SettingsValueText
 import kotlinx.coroutines.delay
@@ -198,6 +202,18 @@ fun AppSettingsScreen(
                     )
                 }
             }
+            // The help pages on the website: answers, and writing to the team.
+            val context = LocalContext.current
+            ActionButton(
+                text = stringResource(R.string.help_and_support),
+                onClick = {
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("${BuildConfig.CNS_ACCOUNTS_WEB_URL}/help")))
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                secondary = true,
+            )
             ActionButton(
                 text = stringResource(R.string.log_out),
                 onClick = { if (block != null) blockShown = true else onLogOut() },

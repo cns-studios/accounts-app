@@ -370,6 +370,7 @@ private fun SettingsRoute(highlight: String?, onBack: () -> Unit, onOpenRecovery
         onPickAvatar = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
         onSecurityFactorCelebrated = viewModel::onSecurityFactorCelebrated,
         onManageEmail = viewModel::manageEmail,
+        onManagePasskeys = viewModel::managePasskeys,
         onDialogSecondary = viewModel::secondaryDialogAction,
         highlight = highlight,
     )

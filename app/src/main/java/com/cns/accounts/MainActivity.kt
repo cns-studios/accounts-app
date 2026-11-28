@@ -45,6 +45,7 @@ class MainActivity : FragmentActivity() {
             }
         }
         container.verification.prompt = prompt
+        container.passkeys.activity = this
         verificationPrompt = prompt
         // Recreated (a language change): the link was already taken.
         if (savedInstanceState == null) openLink(intent)
@@ -85,6 +86,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onDestroy() {
         if (container.verification.prompt === verificationPrompt) container.verification.prompt = null
+        if (container.passkeys.activity === this) container.passkeys.activity = null
         super.onDestroy()
     }
 

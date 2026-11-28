@@ -45,6 +45,8 @@ private val EventCopies = mapOf(
     "qr_login_cancelled" to EventCopy(R.string.event_qr_login_cancelled, R.string.event_qr_login_cancelled_hint, TokenIconKind.CircleX),
     "email_added" to EventCopy(R.string.event_email_added, R.string.event_email_added_hint, TokenIconKind.Edit),
     "email_changed" to EventCopy(R.string.event_email_changed, R.string.event_email_changed_hint, TokenIconKind.Edit),
+    "passkey_added" to EventCopy(R.string.event_passkey_added, R.string.event_passkey_added_hint, TokenIconKind.Edit),
+    "passkey_removed" to EventCopy(R.string.event_passkey_removed, R.string.event_passkey_removed_hint, TokenIconKind.Edit),
     "email_removed" to EventCopy(R.string.event_email_removed, R.string.event_email_removed_hint, TokenIconKind.Edit),
     "recovery_code_requested" to EventCopy(R.string.event_recovery_code_requested, R.string.event_recovery_code_requested_hint, TokenIconKind.Shield),
     "password_reset_email" to EventCopy(R.string.event_password_reset_email, R.string.event_password_reset_email_hint, TokenIconKind.Shield),
@@ -64,6 +66,8 @@ private val ApprovalSubjects = mapOf(
     "qr_login" to R.string.approval_subject_qr_login,
     "admin_credentials" to R.string.approval_subject_admin_credentials,
     "email_change" to R.string.approval_subject_email_change,
+    "passkey_add" to R.string.approval_subject_passkey_add,
+    "passkey_remove" to R.string.approval_subject_passkey_remove,
 )
 
 // What CNS support turned off for the owner (admin credential actions), marked by_support.

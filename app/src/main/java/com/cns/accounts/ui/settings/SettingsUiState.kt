@@ -21,6 +21,8 @@ enum class SettingsDialogKind {
     EnableSecurityApp,
     /** Phone approval moves here from a phone that is gone (or an install that lost its key). */
     ReplaceSecurityApp,
+    /** The account's passkeys: [SettingsDialog.hint] lists them; the button adds one. */
+    Passkeys,
     /** The first address, or a new one: values = [email]. */
     AddEmail,
     /** The code sent to it: values = [code]; [SettingsDialog.hint] is where it went. */

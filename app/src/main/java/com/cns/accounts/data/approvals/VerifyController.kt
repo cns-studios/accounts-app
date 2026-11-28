@@ -1,6 +1,7 @@
 package com.cns.accounts.data.approvals
 
 import androidx.compose.runtime.Immutable
+import com.cns.accounts.R
 import com.cns.accounts.data.UserMessage
 import com.cns.accounts.data.api.ApiException
 import com.cns.accounts.data.api.CnsApi
@@ -8,6 +9,9 @@ import com.cns.accounts.data.api.VerificationPrompt
 import com.cns.accounts.data.api.VerificationStatus
 import com.cns.accounts.data.api.VerifyResult
 import com.cns.accounts.data.authenticator.TwoFactorManager
+import com.cns.accounts.data.passkeys.NoPasskeyException
+import com.cns.accounts.data.passkeys.PasskeyCancelledException
+import com.cns.accounts.data.passkeys.PasskeyClient
 import com.cns.accounts.data.authenticator.TwoFactorState
 import com.cns.accounts.data.toUserMessage
 import kotlinx.coroutines.CompletableDeferred
@@ -24,7 +28,7 @@ import kotlinx.coroutines.sync.withLock
 @Immutable
 data class VerifyUiState(
     val status: VerificationStatus,
-    /** `password`, `email`, `totp` or `app`. */
+    /** `password`, `email`, `totp`, `app` or `passkey`. */
     val factor: String,
     /** The account's email hint, for the email way. */
     val emailHint: String? = null,
@@ -52,6 +56,7 @@ class VerifyController(
     private val api: CnsApi,
     private val approvals: Approvals,
     private val twoFactor: TwoFactorManager,
+    private val passkeys: PasskeyClient,
     private val scope: CoroutineScope,
     prompt: VerificationPrompt,
 ) {
@@ -95,6 +100,7 @@ class VerifyController(
         scope.launch {
             when {
                 current.factor == "app" -> step(waiting = true) { approveOnPhone(action) }
+                current.factor == "passkey" -> step { withPasskey(action) }
                 current.factor == "email" && current.codeSentTo == null -> step { api.verify(action, "email", email = value, locale = locale()) }
                 current.factor == "password" -> step { api.verify(action, "password", value = current.value) }
                 else -> step { api.verify(action, current.factor, value = value) }
@@ -114,6 +120,12 @@ class VerifyController(
     fun cancel() {
         if (_state.value?.busy == true && _state.value?.waitingForPhone != true) return
         finish(false)
+    }
+
+    /** The passkey: a challenge from the server, answered by the phone's passkey, then checked. */
+    private suspend fun withPasskey(action: String): VerifyResult {
+        val challenge = api.verify(action, "passkey").passkeyChallenge ?: throw NoPasskeyException()
+        return api.verify(action, "passkey", credential = passkeys.get(challenge))
     }
 
     private suspend fun approveOnPhone(action: String): VerifyResult = try {
@@ -136,7 +148,13 @@ class VerifyController(
                 show(res.status)
             }
         }.onFailure { e ->
-            _state.value = current.copy(busy = false, waitingForPhone = false, value = "", error = e.toUserMessage())
+            val message = when {
+                e is PasskeyCancelledException -> null
+                e is NoPasskeyException -> UserMessage(resId = R.string.passkey_none)
+                e is ApiException && e.code.startsWith("passkey") -> UserMessage(resId = R.string.passkey_failed)
+                else -> e.toUserMessage()
+            }
+            _state.value = current.copy(busy = false, waitingForPhone = false, value = "", error = message)
         }
     }
 
