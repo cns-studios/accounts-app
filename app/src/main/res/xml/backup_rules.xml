@@ -2,7 +2,13 @@
    Backup rules for API 30 and below (API 31+ uses data_extraction_rules.xml).
    The secure store is encrypted with an Android Keystore key, which is never backed up, so a
    restored copy could not be decrypted anyway: keep it (refresh token, authenticator secret) out.
+   Device tokens mark this phone as one the account knows: on another phone they would skip the
+   checks a new device gets. The approval phone's settings are worthless without its Keystore
+   key, and the push sync state belongs to this install.
 -->
 <full-backup-content>
     <exclude domain="sharedpref" path="cns_secure.xml" />
+    <exclude domain="sharedpref" path="device_tokens.xml" />
+    <exclude domain="sharedpref" path="cns_approver.xml" />
+    <exclude domain="sharedpref" path="cns_push_sync.xml" />
 </full-backup-content>
