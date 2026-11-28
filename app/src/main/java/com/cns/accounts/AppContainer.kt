@@ -12,6 +12,8 @@ import com.cns.accounts.data.api.HttpTransport
 import com.cns.accounts.data.approvals.ApproverKeys
 import com.cns.accounts.data.approvals.Approvals
 import com.cns.accounts.data.approvals.UserVerification
+import com.cns.accounts.data.approvals.VerifyController
+import com.cns.accounts.data.api.VerificationPrompt
 import com.cns.accounts.data.authenticator.AuthenticatorStore
 import com.cns.accounts.data.authenticator.TwoFactorManager
 import com.cns.accounts.data.push.Notifier
@@ -42,7 +44,8 @@ class AppContainer(context: Context) {
     private val transport = HttpTransport()
 
     val session = SessionManager(transport, secureStore)
-    val api = CnsApi(transport, session, DeviceTokens(context))
+    private val verificationPrompt = VerificationPrompt()
+    val api = CnsApi(transport, session, DeviceTokens(context), verificationPrompt)
     val account = AccountRepository(context, api, session)
     val authenticator = AuthenticatorStore(secureStore)
     val twoFactor = TwoFactorManager(api, account, authenticator, appScope)
@@ -55,6 +58,9 @@ class AppContainer(context: Context) {
     val push = PushRegistrar(context, api, session, preferences, appScope)
     val verification = UserVerification()
     val approvals = Approvals(api, account, ApproverKeys(context), verification, preferences, notifier, appScope)
+
+    /** "Confirm it's you" for account changes that need more proof. */
+    val verify = VerifyController(api, approvals, twoFactor, appScope, verificationPrompt)
     val appUpdates = AppUpdates(context, notifier, appScope)
     val serviceLinks = ServiceLinks(
         account, SendlySession(api, account, approvals, secureStore), secureStore, preferences, verification, notifier, appScope,

@@ -13,6 +13,8 @@ class ApiException(
     message: String,
     /** Set with [code] "approval_required": the action waits for the approver device. */
     val approval: ApprovalChallenge? = null,
+    /** Set with [code] "verification_required": what the change still needs. */
+    val verification: VerificationStatus? = null,
 ) : Exception(message) {
 
     val isUnauthorized: Boolean get() = status == 401
@@ -25,6 +27,7 @@ class ApiException(
             val error = body?.optJSONObject("error")
             return ApiException(
                 approval = body?.optJSONObject("approval")?.let(ApprovalChallenge::fromJson),
+                verification = body?.optJSONObject("verification")?.let(VerificationStatus::fromJson),
                 status = response.status,
                 code = error?.optString("code")?.takeIf { it.isNotBlank() } ?: fallbackCode,
                 message = error?.optString("message")?.takeIf { it.isNotBlank() } ?: "Request failed (${response.status})",

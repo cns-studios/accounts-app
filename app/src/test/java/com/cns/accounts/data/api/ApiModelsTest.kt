@@ -222,4 +222,32 @@ class ApiModelsTest {
         assertEquals("m•••@web.de", AccountUser.fromJson(user.toJson()).emailHint)
         assertNull(AccountUser.fromJson(JSONObject().put("id", 7).put("email", JSONObject().put("suggestion", "x•••@y.z"))).emailHint)
     }
+
+    // --- confirm it's you ---
+
+    @Test
+    fun verificationStatusPicksTheRequiredWayFirst() {
+        val json = JSONObject("""{"action":"password_change","level":3,"satisfied":false,"options":[
+            {"factor":"email","hint":"m•••@gmail.com","done":false,"required":true},
+            {"factor":"password","done":true,"required":true}]}""")
+        val status = VerificationStatus.fromJson(json)
+        assertEquals("password_change", status.action)
+        assertEquals(3, status.level)
+        assertEquals("email", status.next?.factor)
+        assertEquals("m•••@gmail.com", status.next?.hint)
+        assertNull(status.options[1].hint)
+        assertNull(VerificationStatus.fromJson(JSONObject().put("satisfied", true)).next)
+    }
+
+    @Test
+    fun verificationRequiredCarriesTheStatus() {
+        val body = """{"error":{"code":"verification_required","message":"confirm it's you to continue"},
+            "verification":{"action":"account_delete","level":4,"satisfied":false,"options":[{"factor":"password","done":false,"required":true}]}}"""
+        val error = ApiException.from(HttpResponse(403, body))
+        assertEquals("verification_required", error.code)
+        assertEquals("account_delete", error.verification?.action)
+        assertEquals("password", error.verification?.next?.factor)
+        val sent = VerifyResult.fromJson(JSONObject().put("action", "x").put("code_sent", JSONObject().put("hint", "m•••@gmail.com")))
+        assertEquals("m•••@gmail.com", sent.codeSentHint)
+    }
 }

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.annotation.StringRes
 import com.cns.accounts.R
 import com.cns.accounts.data.api.ApiException
+import com.cns.accounts.data.api.VerificationCancelledException
 import com.cns.accounts.data.api.SessionExpiredException
 import com.cns.accounts.data.approvals.ApprovalCancelledException
 import com.cns.accounts.data.approvals.ApprovalDeniedException
@@ -46,6 +47,7 @@ fun Throwable.toUserMessage(): UserMessage = when (this) {
     is ApprovalDeniedException -> UserMessage(resId = R.string.approval_denied)
     is ApprovalExpiredException -> UserMessage(resId = R.string.approval_expired)
     is ApprovalCancelledException -> UserMessage(resId = R.string.approval_cancelled)
+    is VerificationCancelledException -> UserMessage(resId = R.string.verify_cancelled)
     is SendlyNotSetUpException -> UserMessage(resId = R.string.sendly_not_set_up)
     is SendlyNotReadyException -> UserMessage(resId = R.string.sendly_not_ready)
     is SendlyEnrollmentEndedException -> UserMessage(resId = if (expired) R.string.sendly_enrollment_expired else R.string.sendly_enrollment_denied)

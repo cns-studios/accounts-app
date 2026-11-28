@@ -144,6 +144,7 @@ class SettingsViewModel(
             // With Require Security App on, the approval replaces the code.
             SettingsDialogKind.DeleteAccount -> if (askForCode && !requireAppOn) listOf("", "") else listOf("")
             SettingsDialogKind.ChangePassword -> listOf("", "", "")
+            SettingsDialogKind.AddEmail, SettingsDialogKind.ConfirmEmail -> listOf("")
             else -> emptyList()
         }
         dialog.value = SettingsDialog(kind, values)
@@ -152,6 +153,20 @@ class SettingsViewModel(
     /** "Configure 2FA" in the profile menu: set it up when off, turn it off (same checks as the toggle) when on. */
     fun configureTwoFactor() {
         if (uiState.value.data.toggles.twoFactorAuthentication) setTwoFactorAuthentication(false) else openDialog(SettingsDialogKind.ConfigureTwoFactor)
+    }
+
+    /** The Email row: add one, or change it (the dialog also offers to remove it). */
+    fun manageEmail() = openDialog(SettingsDialogKind.AddEmail)
+
+    /** A dialog's second button: "Remove email" in the email dialog. */
+    fun secondaryDialogAction() {
+        val current = dialog.value ?: return
+        if (current.isBusy) return
+        when (current.kind) {
+            SettingsDialogKind.AddEmail -> openDialog(SettingsDialogKind.RemoveEmail)
+            SettingsDialogKind.ConfirmEmail -> openDialog(SettingsDialogKind.AddEmail)
+            else -> Unit
+        }
     }
 
     fun updateField(index: Int, value: String) = dialog.update { current ->
@@ -197,6 +212,25 @@ class SettingsViewModel(
                 run(R.string.require_app_on, onDone = { switchingRequireApp.value = null }) {
                     approvals.enable(password = current.values[0], code = values.getOrNull(1) ?: twoFactorManager.currentCode().orEmpty())
                 }
+            }
+            // "Confirm it's you" comes up on its own when the change needs it.
+            SettingsDialogKind.AddEmail -> requireFilled(values) {
+                dialog.update { it?.copy(isBusy = true, error = null) }
+                viewModelScope.launch {
+                    runCatching { container.api.startEmailChange(values[0], java.util.Locale.getDefault().toLanguageTag()) }
+                        .onSuccess { hint -> dialog.value = SettingsDialog(SettingsDialogKind.ConfirmEmail, listOf(""), hint = hint ?: values[0]) }
+                        .onFailure { fail(it.toUserMessage()) }
+                }
+            }
+            SettingsDialogKind.ConfirmEmail -> requireFilled(values) {
+                run(R.string.email_saved) {
+                    container.api.confirmEmailChange(values[0])
+                    account.refreshProfile()
+                }
+            }
+            SettingsDialogKind.RemoveEmail -> run(R.string.email_removed) {
+                container.api.removeEmail()
+                account.refreshProfile()
             }
             // The "Choose Photo" button launches the system photo picker from the screen; the
             // result comes back through uploadAvatar().

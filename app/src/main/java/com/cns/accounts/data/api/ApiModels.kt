@@ -361,3 +361,41 @@ internal fun JSONObject.optStringOrNull(name: String): String? =
 // server's zone), which Instant.parse rejects on older Android runtimes - OffsetDateTime takes both.
 internal fun JSONObject.optInstant(name: String): Instant? =
     optStringOrNull(name)?.let { runCatching { OffsetDateTime.parse(it).toInstant() }.getOrNull() }
+
+/** One way to confirm it's you: `password`, `email`, `totp` or `app`. */
+@Immutable
+data class VerifyOption(val factor: String, val hint: String?, val done: Boolean, val required: Boolean)
+
+/**
+ * What an account change still needs ("confirm it's you", auth-v2 `docs/API.md`). The server
+ * answers `verification_required` with this when the proof so far is not enough.
+ */
+@Immutable
+data class VerificationStatus(val action: String, val level: Int, val satisfied: Boolean, val options: List<VerifyOption>) {
+    /** The way to ask for next: a required one first, else any not done. */
+    val next: VerifyOption? get() = options.firstOrNull { !it.done && it.required } ?: options.firstOrNull { !it.done }
+
+    companion object {
+        fun fromJson(json: JSONObject): VerificationStatus {
+            val list = json.optJSONArray("options") ?: JSONArray()
+            return VerificationStatus(
+                action = json.optString("action"),
+                level = json.optInt("level"),
+                satisfied = json.optBoolean("satisfied"),
+                options = (0 until list.length()).mapNotNull { list.optJSONObject(it) }.map {
+                    VerifyOption(it.optString("factor"), it.optStringOrNull("hint")?.takeIf(String::isNotBlank), it.optBoolean("done"), it.optBoolean("required"))
+                },
+            )
+        }
+    }
+}
+
+/** A step of "confirm it's you": the new status, or [codeSentHint] when an email code went out. */
+data class VerifyResult(val status: VerificationStatus, val codeSentHint: String?) {
+    companion object {
+        fun fromJson(json: JSONObject) = VerifyResult(
+            status = VerificationStatus.fromJson(json),
+            codeSentHint = json.optJSONObject("code_sent")?.optStringOrNull("hint"),
+        )
+    }
+}

@@ -19,6 +19,11 @@ enum class SettingsDialogKind {
     ChangePassword,
     DeleteAccount,
     EnableSecurityApp,
+    /** The first address, or a new one: values = [email]. */
+    AddEmail,
+    /** The code sent to it: values = [code]; [SettingsDialog.hint] is where it went. */
+    ConfirmEmail,
+    RemoveEmail,
 }
 
 /**
@@ -33,4 +38,6 @@ data class SettingsDialog(
     val values: List<String> = emptyList(),
     val isBusy: Boolean = false,
     val error: UserMessage? = null,
+    /** An email hint the dialog shows (ConfirmEmail: where the code went). */
+    val hint: String? = null,
 )

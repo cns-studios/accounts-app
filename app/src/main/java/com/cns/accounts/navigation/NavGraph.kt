@@ -52,6 +52,7 @@ import com.cns.accounts.data.api.LegalState
 import com.cns.accounts.data.session.AuthState
 import com.cns.accounts.ui.components.AppToastHost
 import com.cns.accounts.ui.components.LocalDialogsShown
+import com.cns.accounts.ui.components.VerifyDialogHost
 import com.cns.accounts.ui.components.SplashOverlay
 import com.cns.accounts.ui.components.ToastState
 import com.cns.accounts.ui.home.HomeDialog
@@ -133,6 +134,12 @@ fun AppRoot(container: AppContainer) {
         val legal = account?.legal
         if (signedIn && legal != null && !homeState.isLoadingAccount && (legal.blocking || !legalPostponed)) {
             LegalRoute(container, legal, onLater = { legalPostponed = true })
+        }
+        // "Confirm it's you" for an account change, over whatever screen asked; hidden by the lock.
+        if (signedIn) {
+            CompositionLocalProvider(LocalDialogsShown provides !isLocked) {
+                VerifyDialogHost(container.verify)
+            }
         }
         if (isLocked) {
             LockScreen(onUnlocked = container.appLock::unlock)
@@ -230,6 +237,8 @@ private fun LoginRoute(onCancelAdding: (() -> Unit)?) {
             onAppsChange = viewModel::updateApps,
             onMessageChange = viewModel::updateMessage,
             onSubmitSupport = viewModel::submitSupportRequest,
+            onChooseEmailSignIn = viewModel::chooseEmailSignIn,
+            onSubmitEmailSignIn = viewModel::submitEmailSignIn,
         ),
     )
 }
@@ -359,6 +368,8 @@ private fun SettingsRoute(highlight: String?, onBack: () -> Unit, onOpenRecovery
         onDialogDismiss = viewModel::dismissDialog,
         onPickAvatar = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
         onSecurityFactorCelebrated = viewModel::onSecurityFactorCelebrated,
+        onManageEmail = viewModel::manageEmail,
+        onDialogSecondary = viewModel::secondaryDialogAction,
         highlight = highlight,
     )
 }

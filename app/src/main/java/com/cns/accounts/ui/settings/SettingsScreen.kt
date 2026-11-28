@@ -97,6 +97,8 @@ fun SettingsScreen(
     onDialogDismiss: () -> Unit,
     onPickAvatar: () -> Unit,
     modifier: Modifier = Modifier,
+    onManageEmail: () -> Unit = {},
+    onDialogSecondary: () -> Unit = {},
     onSecurityFactorCelebrated: (String) -> Unit = {},
     highlight: String? = null,
 ) {
@@ -157,6 +159,7 @@ fun SettingsScreen(
                     onToggleTwoFactorAuthentication = onToggleTwoFactorAuthentication,
                     onToggleRequireSecurityApp = onToggleRequireSecurityApp,
                     onSetupRecoveryPhrase = onSetupRecoveryPhrase,
+                    onManageEmail = onManageEmail,
                 )
             }
             item(key = "account-actions") {
@@ -184,6 +187,8 @@ fun SettingsScreen(
         onDismiss = onDialogDismiss,
         onPickAvatar = onPickAvatar,
         hasAvatar = data.profile.avatarUrl != null,
+        onSecondary = onDialogSecondary,
+        emailHint = data.toggles.emailHint,
     )
 }
 
@@ -259,6 +264,7 @@ private fun ToggleGroup(
     onToggleTwoFactorAuthentication: (Boolean) -> Unit,
     onToggleRequireSecurityApp: (Boolean) -> Unit,
     onSetupRecoveryPhrase: () -> Unit,
+    onManageEmail: () -> Unit,
 ) {
     val colors = LocalAppColors.current
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -307,8 +313,7 @@ private fun ToggleGroup(
             }
         }
         HorizontalDivider(color = colors.elevatedSurface, thickness = 2.dp)
-        // The email is added and changed on the website, where "confirm it's you" can ask for a code.
-        val context = LocalContext.current
+        // A way back in when the password is lost; also signs in with a code.
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -319,13 +324,7 @@ private fun ToggleGroup(
                 Text(toggles.emailHint ?: stringResource(R.string.email_not_added), color = colors.mutedText, style = RequestCaptionText)
             }
             Button(
-                onClick = {
-                    runCatching {
-                        context.startActivity(
-                            android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("${com.cns.accounts.BuildConfig.CNS_ACCOUNTS_WEB_URL}/dashboard/profile")),
-                        )
-                    }
-                },
+                onClick = onManageEmail,
                 shape = RoundedCornerShape(11.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
                 contentPadding = PaddingValues(horizontal = 24.dp, vertical = 10.dp),
@@ -425,6 +424,8 @@ internal fun SettingsDialogHost(
     onDismiss: () -> Unit,
     onPickAvatar: () -> Unit,
     hasAvatar: Boolean,
+    onSecondary: () -> Unit = {},
+    emailHint: String? = null,
 ) {
     if (dialog == null) return
     val context = LocalContext.current
@@ -525,6 +526,42 @@ internal fun SettingsDialogHost(
                 onPrimaryAction = onConfirm,
             )
         }
+        SettingsDialogKind.AddEmail -> ActionDialog(
+            title = stringResource(if (emailHint == null) R.string.email_add_title else R.string.email_change_title),
+            subtitle = if (emailHint == null) stringResource(R.string.email_add_subtitle) else stringResource(R.string.email_change_subtitle, emailHint),
+            primaryButtonLabel = stringResource(R.string.verify_send_code),
+            fields = fields(R.string.email_new_placeholder to FieldKind.Email),
+            onFieldChange = onFieldChange,
+            errorText = error,
+            isBusy = dialog.isBusy,
+            secondaryButtonLabel = if (emailHint != null) stringResource(R.string.email_remove_title) else null,
+            onSecondaryAction = onSecondary,
+            onDismissRequest = onDismiss,
+            onPrimaryAction = onConfirm,
+        )
+        SettingsDialogKind.ConfirmEmail -> ActionDialog(
+            title = stringResource(R.string.email_confirm_title),
+            subtitle = stringResource(R.string.email_confirm_subtitle, dialog.hint.orEmpty()),
+            primaryButtonLabel = stringResource(R.string.verify_confirm),
+            fields = fields(R.string.code_placeholder to FieldKind.Code),
+            onFieldChange = onFieldChange,
+            errorText = error,
+            isBusy = dialog.isBusy,
+            secondaryButtonLabel = stringResource(R.string.email_use_other),
+            onSecondaryAction = onSecondary,
+            onDismissRequest = onDismiss,
+            onPrimaryAction = onConfirm,
+        )
+        SettingsDialogKind.RemoveEmail -> ActionDialog(
+            title = stringResource(R.string.email_remove_title),
+            destructive = true,
+            subtitle = stringResource(R.string.email_remove_subtitle),
+            primaryButtonLabel = stringResource(R.string.remove),
+            errorText = error,
+            isBusy = dialog.isBusy,
+            onDismissRequest = onDismiss,
+            onPrimaryAction = onConfirm,
+        )
         SettingsDialogKind.DeleteAccount -> {
             val needsCode = dialog.values.size > 1
             ActionDialog(

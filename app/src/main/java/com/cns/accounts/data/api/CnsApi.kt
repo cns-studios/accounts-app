@@ -13,8 +13,21 @@ class CnsApi(
     private val transport: HttpTransport,
     private val session: SessionManager,
     private val deviceTokens: DeviceTokens,
+    private val verification: VerificationPrompt = VerificationPrompt(),
 ) {
     // --- sign-in (no bearer) ---
+
+    /**
+     * Sign in with a code by email instead of the password: sends the code when [email] is the
+     * account's ([email] may be blank when [identifier] is the address). Returns the sign-in token;
+     * the answer is the same either way, a miss fails at [loginEmailVerify] like a wrong code.
+     */
+    suspend fun loginEmailStart(identifier: String, email: String, locale: String): LoginEmailStarted {
+        val headers = buildMap { deviceTokens.forIdentifier(identifier)?.let { put("X-CNS-Device", it) } }
+        val body = JSONObject().put("identifier", identifier).put("email", email).put("locale", locale)
+        val json = call("POST", "/api/auth/mobile/login/email/start", body, headers)
+        return LoginEmailStarted(json.optString("login_token"), json.optString("hint"))
+    }
 
     /** [identifier]: a username or an email. */
     suspend fun login(identifier: String, password: String): LoginResult {
@@ -309,22 +322,73 @@ class CnsApi(
     private suspend fun authed(method: String, path: String, body: RequestBody? = null): JSONObject =
         authedResponse(method, path, body).json()
 
-    /** Bearer call with one transparent refresh-and-retry when the access token is rejected. */
+    /**
+     * Bearer call with one transparent refresh-and-retry when the access token is rejected. An
+     * account change that needs more proof (`verification_required`) goes to "confirm it's you"
+     * and is sent again once that is done.
+     */
     private suspend fun authedResponse(method: String, path: String, body: RequestBody? = null): HttpResponse {
+        var request = body
+        repeat(MaxVerifyRounds) {
+            val response = authedOnce(method, path, request)
+            if (response.isSuccessful) return response
+            val error = ApiException.from(response)
+            val status = error.verification
+            if (error.code != "verification_required" || status == null) throw error
+            if (!verification.confirm(status)) throw VerificationCancelledException()
+            // What the first try brought along already counts; an authenticator code can't be used twice.
+            request = (request as? RequestBody.Json)?.let { RequestBody.Json(JSONObject(it.json.toString()).apply { remove("code") }) } ?: request
+        }
+        return authedOnce(method, path, request).also { if (!it.isSuccessful) throw ApiException.from(it) }
+    }
+
+    private suspend fun authedOnce(method: String, path: String, body: RequestBody?): HttpResponse {
         var token = session.accessToken()
-        var response = transport.execute(method, path, body, bearerToken = token)
+        var response = transport.execute(method, path, body, bearerToken = token, headers = VerifyCapability)
         if (response.status == 401) {
             token = session.refresh(staleToken = token)
-            response = transport.execute(method, path, body, bearerToken = token)
+            response = transport.execute(method, path, body, bearerToken = token, headers = VerifyCapability)
         }
-        if (!response.isSuccessful) throw ApiException.from(response)
         return response
+    }
+
+    // --- confirm it's you ---
+
+    /** One step: [factor] with [value] (password or code), or with [email] to get an email code, or with [approvalId]. */
+    suspend fun verify(action: String, factor: String, value: String = "", email: String = "", approvalId: String? = null, locale: String = ""): VerifyResult {
+        val body = JSONObject().put("action", action).put("factor", factor).put("value", value).put("email", email)
+            .putOpt("approval_id", approvalId).put("locale", locale)
+        return VerifyResult.fromJson(authedOnce("POST", "/api/me/verify", RequestBody.Json(body)).also { if (!it.isSuccessful) throw ApiException.from(it) }.json())
+    }
+
+    // --- email ---
+
+    /** Sends a code to [email], the first address or a new one. Asks "confirm it's you" first when needed. */
+    suspend fun startEmailChange(email: String, locale: String): String? =
+        authed("POST", "/api/me/email", JSONObject().put("email", email).put("locale", locale)).optStringOrNull("hint")
+
+    /** Stores the address the code went to. */
+    suspend fun confirmEmailChange(code: String) {
+        authed("POST", "/api/me/email/confirm", JSONObject().put("code", code))
+    }
+
+    suspend fun removeEmail() {
+        authed("POST", "/api/me/email/remove", JSONObject())
     }
 
     private companion object {
         // Above the server's 25s hold, so a long poll ends on the server's side.
         const val LongPollTimeoutMillis = 35_000
+
+        // The app can answer verification_required ("confirm it's you").
+        val VerifyCapability = mapOf("X-CNS-Capabilities" to "verify")
+
+        // A change asks at most this often before it gives up (each round proves one more way).
+        const val MaxVerifyRounds = 3
     }
 
     private fun encodePath(segment: String): String = java.net.URLEncoder.encode(segment, "UTF-8").replace("+", "%20")
 }
+
+/** A sign-in by email code started: [hint] is the typed address, shortened. */
+data class LoginEmailStarted(val loginToken: String, val hint: String)

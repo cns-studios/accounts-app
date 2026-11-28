@@ -40,6 +40,10 @@ data class LoginUiState(
     // ([loginToken] is the sign-in); [emailCodeSent] once the code went out.
     val emailCodeHint: String? = null,
     val emailCodeSent: Boolean = false,
+    // "Sign in with a code by email": the account and its address, before the code.
+    val emailSignIn: Boolean = false,
+    // The code stands in for the password: "if it matches, we sent a code".
+    val emailPasswordless: Boolean = false,
     // "Forgot your password?": the choices (code by email, recovery phrase, ask our team).
     val recoveryChoices: Boolean = false,
     // The recovery phrase form: username + recovery phrase + a new password.
@@ -195,6 +199,35 @@ class LoginViewModel(private val container: AppContainer) : ViewModel() {
     // One request id per form, so a retry after a lost answer finds the same ticket.
     private val requestId = java.util.UUID.randomUUID().toString()
 
+    /** "Sign in with a code by email" on the sign-in form. */
+    fun chooseEmailSignIn() = _uiState.update {
+        if (it.isBusy) return@update it
+        val typed = it.username.trim()
+        it.copy(emailSignIn = true, password = "", email = if ('@' in typed) "" else it.email, error = null)
+    }
+
+    /** Sends the code. The answer is the same whether or not the address matched. */
+    fun submitEmailSignIn() {
+        val state = _uiState.value
+        if (state.isBusy) return
+        val identifier = state.username.trim()
+        val typedAddress = '@' in identifier
+        if (identifier.isBlank() || (!typedAddress && state.email.isBlank())) {
+            _uiState.update { it.copy(error = UserMessage(resId = R.string.fill_all_fields)) }
+            return
+        }
+        _uiState.update { it.copy(isBusy = true, error = null) }
+        viewModelScope.launch {
+            runCatching { container.api.loginEmailStart(identifier, if (typedAddress) "" else state.email.trim(), locale()) }
+                .onSuccess { started ->
+                    _uiState.update {
+                        it.copy(isBusy = false, loginToken = started.loginToken, emailCodeHint = started.hint, emailCodeSent = true, emailPasswordless = true, code = "")
+                    }
+                }
+                .onFailure { error -> _uiState.update { it.copy(isBusy = false, error = recoveryMessage(error)) } }
+        }
+    }
+
     /** The sign-in code step: type the address first when the code did not go out yet. */
     fun sendEmailCode() {
         val state = _uiState.value
@@ -338,6 +371,10 @@ class LoginViewModel(private val container: AppContainer) : ViewModel() {
             state.recovering || state.supportRequest || state.emailRecovery == EmailRecoveryStage.Address ->
                 LoginUiState(username = state.username, showCredentials = true, recoveryChoices = true)
             state.emailRecovery != null -> state.copy(emailRecovery = EmailRecoveryStage.Address, code = "", error = null)
+            // From the code back to the address, from the address back to the password.
+            state.emailPasswordless && state.emailCodeHint != null ->
+                LoginUiState(username = state.username, email = state.email, showCredentials = true, emailSignIn = true)
+            state.emailSignIn -> LoginUiState(username = state.username, showCredentials = true)
             state.recoveryChoices || state.loginToken != null || state.awaitingApproval -> LoginUiState(username = state.username, showCredentials = true)
             else -> LoginUiState(username = state.username)
         }
@@ -354,6 +391,10 @@ class LoginViewModel(private val container: AppContainer) : ViewModel() {
                 val prefill = deviceCode(_uiState.value.username)
                 _uiState.update {
                     it.copy(
+                        // After a code by email: the authenticator step comes next.
+                        emailCodeHint = null,
+                        emailSignIn = false,
+                        emailPasswordless = false,
                         loginToken = result.loginToken,
                         password = "",
                         code = prefill.orEmpty(),
@@ -382,7 +423,7 @@ class LoginViewModel(private val container: AppContainer) : ViewModel() {
         val approvals = container.approvals
         val ownUserId = approvals.approverFor(_uiState.value.username)
         _uiState.update {
-            it.copy(password = "", loginToken = loginToken, awaitingApproval = ownUserId == null, isBusy = ownUserId != null, error = null)
+            it.copy(emailCodeHint = null, emailSignIn = false, emailPasswordless = false, password = "", loginToken = loginToken, awaitingApproval = ownUserId == null, isBusy = ownUserId != null, error = null)
         }
         approvalJob = viewModelScope.launch {
             try {

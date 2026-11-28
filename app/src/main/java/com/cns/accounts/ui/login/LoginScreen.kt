@@ -125,6 +125,7 @@ fun LoginScreen(
         state.recoveryChoices -> LoginStep.RecoverChoices
         state.recovering -> LoginStep.Recover
         state.emailCodeHint != null -> LoginStep.EmailCode
+        state.emailSignIn -> LoginStep.EmailSignIn
         state.awaitingApproval -> LoginStep.Approval
         state.loginToken != null -> LoginStep.TwoFactor
         state.showCredentials -> LoginStep.Credentials
@@ -165,7 +166,8 @@ fun LoginScreen(
                         onUsePasskey = onUsePasskey,
                         onCancelAdding = onCancelAdding,
                     )
-                    LoginStep.Credentials -> CredentialsStep(state, onUsernameChange, onPasswordChange, onSubmitCredentials, onShowRecovery)
+                    LoginStep.Credentials -> CredentialsStep(state, onUsernameChange, onPasswordChange, onSubmitCredentials, onShowRecovery, extra.onChooseEmailSignIn)
+                    LoginStep.EmailSignIn -> EmailSignInStep(state, onUsernameChange, extra)
                     LoginStep.TwoFactor -> TwoFactorStep(state, onCodeChange, onSubmitCode, onShowRecovery)
                     LoginStep.Approval -> ApprovalStep(state, onUseCodeInstead)
                     LoginStep.Recover -> RecoverStep(
@@ -181,7 +183,7 @@ fun LoginScreen(
     }
 }
 
-private enum class LoginStep { Welcome, Credentials, TwoFactor, EmailCode, Approval, RecoverChoices, Recover, RecoverEmail, RecoverSupport }
+private enum class LoginStep { Welcome, Credentials, EmailSignIn, TwoFactor, EmailCode, Approval, RecoverChoices, Recover, RecoverEmail, RecoverSupport }
 
 /** The callbacks of the email code step and the ways back in. */
 data class LoginExtraActions(
@@ -199,6 +201,8 @@ data class LoginExtraActions(
     val onAppsChange: (String) -> Unit = {},
     val onMessageChange: (String) -> Unit = {},
     val onSubmitSupport: () -> Unit = {},
+    val onChooseEmailSignIn: () -> Unit = {},
+    val onSubmitEmailSignIn: () -> Unit = {},
 )
 
 private val StepSpring = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 480f, visibilityThreshold = IntOffset.VisibilityThreshold)
@@ -287,6 +291,7 @@ private fun CredentialsStep(
     onPasswordChange: (String) -> Unit,
     onSubmit: () -> Unit,
     onShowRecovery: () -> Unit,
+    onEmailSignIn: () -> Unit,
 ) {
     Heading(stringResource(R.string.log_in), stringResource(R.string.sign_in_subtitle))
     ButtonColumn(modifier = rememberErrorShake(state.error)) {
@@ -310,6 +315,40 @@ private fun CredentialsStep(
             PillButton(stringResource(R.string.finish), isBusy = state.isBusy, onClick = onSubmit)
         }
         TextLink(stringResource(R.string.lost_access_link), enabled = !state.isBusy, onClick = onShowRecovery)
+        TextLink(stringResource(R.string.email_signin_link), enabled = !state.isBusy, onClick = onEmailSignIn)
+    }
+}
+
+/** "Sign in with a code by email": the account, and its address unless that was typed. */
+@Composable
+private fun EmailSignInStep(state: LoginUiState, onUsernameChange: (String) -> Unit, extra: LoginExtraActions) {
+    Heading(stringResource(R.string.email_signin_title), stringResource(R.string.email_signin_subtitle))
+    val typedAddress = '@' in state.username
+    ButtonColumn(modifier = rememberErrorShake(state.error)) {
+        LoginField(
+            value = state.username,
+            onValueChange = onUsernameChange,
+            placeholder = stringResource(R.string.username_or_email_placeholder),
+            kind = FieldKind.Username,
+            enabled = !state.isBusy,
+            imeAction = if (typedAddress) ImeAction.Done else ImeAction.Next,
+            onImeAction = if (typedAddress) extra.onSubmitEmailSignIn else ({}),
+        )
+        if (!typedAddress) {
+            LoginField(
+                value = state.email,
+                onValueChange = extra.onEmailChange,
+                placeholder = stringResource(R.string.email_placeholder),
+                kind = FieldKind.Email,
+                enabled = !state.isBusy,
+                imeAction = ImeAction.Done,
+                onImeAction = extra.onSubmitEmailSignIn,
+            )
+        }
+        WithError(state) {
+            PillButton(stringResource(R.string.send_code), isBusy = state.isBusy, onClick = extra.onSubmitEmailSignIn)
+        }
+        NoteText(stringResource(R.string.email_signin_note))
     }
 }
 
@@ -410,7 +449,9 @@ private fun RecoverStep(
 private fun EmailCodeStep(state: LoginUiState, onCodeChange: (String) -> Unit, extra: LoginExtraActions) {
     Heading(
         stringResource(R.string.email_code_title),
-        if (state.emailCodeSent) {
+        if (state.emailPasswordless) {
+            stringResource(R.string.email_signin_sent_maybe, state.emailCodeHint.orEmpty())
+        } else if (state.emailCodeSent) {
             stringResource(R.string.email_code_sent_to, state.emailCodeHint.orEmpty())
         } else {
             stringResource(R.string.email_code_type_email, state.emailCodeHint.orEmpty())
