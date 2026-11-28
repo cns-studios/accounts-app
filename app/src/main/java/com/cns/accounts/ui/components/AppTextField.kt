@@ -39,7 +39,7 @@ import com.cns.accounts.ui.theme.RequestMetaText
  * [Phrase] is a recovery phrase (several lines) and [PhraseWord] one of its words: both get a
  * password keyboard, so the words stay out of the keyboard's suggestions and learned words.
  */
-enum class FieldKind { Text, Username, Password, NewPassword, Code, Phrase, PhraseWord }
+enum class FieldKind { Text, Username, Email, Password, NewPassword, Code, Phrase, PhraseWord }
 
 @Immutable
 data class DialogField(
@@ -85,6 +85,7 @@ fun AppTextField(
                 FieldKind.Password, FieldKind.NewPassword, FieldKind.Phrase, FieldKind.PhraseWord -> KeyboardType.Password
                 FieldKind.Code -> KeyboardType.NumberPassword
                 FieldKind.Username -> KeyboardType.Ascii
+                FieldKind.Email -> KeyboardType.Email
                 FieldKind.Text -> KeyboardType.Text
             },
             imeAction = imeAction,
@@ -99,6 +100,7 @@ fun AppTextField(
             .semantics {
                 when (kind) {
                     FieldKind.Username -> contentType = ContentType.Username
+                    FieldKind.Email -> contentType = ContentType.EmailAddress
                     FieldKind.Password -> contentType = ContentType.Password
                     FieldKind.NewPassword -> contentType = ContentType.NewPassword
                     FieldKind.Code -> contentType = ContentType.SmsOtpCode

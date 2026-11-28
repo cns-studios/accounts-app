@@ -19,6 +19,7 @@ import com.cns.accounts.data.push.PushRegistrar
 import com.cns.accounts.data.qr.QrLogins
 import com.cns.accounts.data.sendly.SendlySession
 import com.cns.accounts.data.session.AuthState
+import com.cns.accounts.data.session.DeviceTokens
 import com.cns.accounts.data.session.SecureStore
 import com.cns.accounts.data.session.SignedInAccount
 import com.cns.accounts.data.session.SessionManager
@@ -41,7 +42,7 @@ class AppContainer(context: Context) {
     private val transport = HttpTransport()
 
     val session = SessionManager(transport, secureStore)
-    val api = CnsApi(transport, session)
+    val api = CnsApi(transport, session, DeviceTokens(context))
     val account = AccountRepository(context, api, session)
     val authenticator = AuthenticatorStore(secureStore)
     val twoFactor = TwoFactorManager(api, account, authenticator, appScope)

@@ -65,6 +65,7 @@ class SettingsViewModel(
             twoFactorEnabled = twoFactor,
             securityApp = user?.requireAppApproval == true,
             recoveryPhrase = user?.recoveryPhraseEnabled == true,
+            email = user?.emailHint != null,
         )
         SettingsUiState(
             data = SettingsData(
@@ -76,6 +77,7 @@ class SettingsViewModel(
                     requireSecurityApp = switchingRequireApp ?: (user?.requireAppApproval == true),
                     approverElsewhere = approverElsewhere.takeIf { user?.requireAppApproval == true },
                     recoveryPhrase = user?.recoveryPhraseEnabled == true,
+                    emailHint = user?.emailHint,
                 ),
                 newlyCompletedFactors = if (user == null || celebrated == null) {
                     emptySet()

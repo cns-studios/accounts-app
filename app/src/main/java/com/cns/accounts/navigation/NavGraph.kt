@@ -60,6 +60,7 @@ import com.cns.accounts.ui.home.HomeViewModel
 import com.cns.accounts.ui.legal.LegalGateScreen
 import com.cns.accounts.ui.lock.Biometrics
 import com.cns.accounts.ui.lock.LockScreen
+import com.cns.accounts.ui.login.LoginExtraActions
 import com.cns.accounts.ui.login.LoginScreen
 import com.cns.accounts.ui.login.LoginViewModel
 import com.cns.accounts.ui.scan.ScanScreen
@@ -214,6 +215,22 @@ private fun LoginRoute(onCancelAdding: (() -> Unit)?) {
         onNewPasswordConfirmChange = viewModel::updateNewPasswordConfirm,
         onSubmitRecovery = viewModel::submitRecovery,
         onCancelAdding = onCancelAdding,
+        extra = LoginExtraActions(
+            onEmailChange = viewModel::updateEmail,
+            onSendEmailCode = viewModel::sendEmailCode,
+            onSubmitEmailCode = viewModel::submitEmailCode,
+            onChooseEmail = viewModel::chooseEmailRecovery,
+            onChoosePhrase = viewModel::chooseRecoveryPhrase,
+            onChooseSupport = viewModel::chooseSupport,
+            onSubmitRecoveryAddress = viewModel::submitEmailRecoveryAddress,
+            onSubmitRecoveryCode = viewModel::submitEmailRecoveryCode,
+            onSubmitRecoveryPassword = viewModel::submitEmailRecoveryPassword,
+            onAccountAgeChange = viewModel::updateAccountAge,
+            onLastSignInChange = viewModel::updateLastSignIn,
+            onAppsChange = viewModel::updateApps,
+            onMessageChange = viewModel::updateMessage,
+            onSubmitSupport = viewModel::submitSupportRequest,
+        ),
     )
 }
 

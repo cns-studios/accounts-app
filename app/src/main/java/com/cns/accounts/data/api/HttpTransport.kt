@@ -51,6 +51,7 @@ class HttpTransport(private val baseUrl: String = BuildConfig.CNS_API_BASE_URL) 
         body: RequestBody? = null,
         bearerToken: String? = null,
         timeoutMillis: Int = TimeoutMillis,
+        headers: Map<String, String> = emptyMap(),
     ): HttpResponse = withContext(Dispatchers.IO) {
         val connection = (URL(baseUrl.trimEnd('/') + path).openConnection() as HttpURLConnection).apply {
             requestMethod = method
@@ -60,6 +61,7 @@ class HttpTransport(private val baseUrl: String = BuildConfig.CNS_API_BASE_URL) 
             setRequestProperty("Accept", "application/json")
             setRequestProperty("User-Agent", userAgent)
             if (bearerToken != null) setRequestProperty("Authorization", "Bearer $bearerToken")
+            for ((name, value) in headers) setRequestProperty(name, value)
         }
         try {
             when (body) {

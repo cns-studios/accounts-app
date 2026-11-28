@@ -21,7 +21,7 @@ class SecurityMilestones(
     init {
         scope.launch {
             account.user.collect { user ->
-                val status = user?.let { securityStatus(twoFactorEnabled = it.totpEnabled, securityApp = it.requireAppApproval, recoveryPhrase = it.recoveryPhraseEnabled) }
+                val status = user?.let { securityStatus(twoFactorEnabled = it.totpEnabled, securityApp = it.requireAppApproval, recoveryPhrase = it.recoveryPhraseEnabled, email = it.emailHint != null) }
                 // Signed out: nothing changed on the account, keep what was seen.
                 status ?: return@collect
                 val achieved = status.factors.filter { it.achieved }.mapTo(HashSet()) { it.id }

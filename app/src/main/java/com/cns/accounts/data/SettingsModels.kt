@@ -31,6 +31,8 @@ data class SettingsToggles(
     val approverElsewhere: String? = null,
     /** Not a toggle: the recovery phrase row shows "Set Up" or "Manage". */
     val recoveryPhrase: Boolean = false,
+    /** Not a toggle: the account's email as a hint ("m•••@gmail.com"), null without one. */
+    val emailHint: String? = null,
 )
 
 @Immutable
@@ -46,8 +48,10 @@ data class SettingsData(
  * The security center score. Factors: 2FA on the account; a password (every CNS account has
  * one); the app factor = this device holds the CNS authenticator key; a recovery phrase is set up.
  */
-fun securityStatus(twoFactorEnabled: Boolean, securityApp: Boolean, recoveryPhrase: Boolean = false): SecurityStatus {
+fun securityStatus(twoFactorEnabled: Boolean, securityApp: Boolean, recoveryPhrase: Boolean = false, email: Boolean = false): SecurityStatus {
     val factors = listOf(
+        // An email on the account: a way back in when the password is lost.
+        SecurityFactor("email", "Email", achieved = email),
         SecurityFactor("2fa", "2FA", achieved = twoFactorEnabled),
         SecurityFactor("password", "PW", achieved = true),
         // Require Security App on the account (on this device or another).

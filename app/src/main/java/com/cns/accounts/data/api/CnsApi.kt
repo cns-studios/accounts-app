@@ -1,5 +1,6 @@
 package com.cns.accounts.data.api
 
+import com.cns.accounts.data.session.DeviceTokens
 import com.cns.accounts.data.session.SessionManager
 import org.json.JSONObject
 
@@ -11,17 +12,79 @@ import org.json.JSONObject
 class CnsApi(
     private val transport: HttpTransport,
     private val session: SessionManager,
+    private val deviceTokens: DeviceTokens,
 ) {
     // --- sign-in (no bearer) ---
 
-    suspend fun login(username: String, password: String): LoginResult {
-        val body = JSONObject().put("username", username).put("password", password)
-        return LoginResult.fromJson(call("POST", "/api/auth/mobile/login", body))
+    /** [identifier]: a username or an email. */
+    suspend fun login(identifier: String, password: String): LoginResult {
+        val body = JSONObject().put("username", identifier).put("password", password)
+        val headers = buildMap {
+            // The app can show the email code step of a sign-in (see LoginResult.EmailCodeRequired).
+            put("X-CNS-Capabilities", "email_code")
+            deviceTokens.forIdentifier(identifier)?.let { put("X-CNS-Device", it) }
+        }
+        return signIn(call("POST", "/api/auth/mobile/login", body, headers), identifier)
     }
 
     suspend fun loginTwoFactor(loginToken: String, code: String): LoginResult {
         val body = JSONObject().put("login_token", loginToken).put("code", code)
-        return LoginResult.fromJson(call("POST", "/api/auth/mobile/login/2fa", body))
+        return signIn(call("POST", "/api/auth/mobile/login/2fa", body))
+    }
+
+    /** Sends the sign-in code to [email] if it is the account's; the answer is the same either way. */
+    suspend fun loginEmailSend(loginToken: String, email: String, locale: String) {
+        call("POST", "/api/auth/mobile/login/email", JSONObject().put("login_token", loginToken).put("email", email).put("locale", locale))
+    }
+
+    suspend fun loginEmailVerify(loginToken: String, code: String): LoginResult =
+        signIn(call("POST", "/api/auth/mobile/login/email/verify", JSONObject().put("login_token", loginToken).put("code", code)))
+
+    /** Keeps the device token of a finished sign-in for the account (and the typed [identifier]). */
+    private fun signIn(json: JSONObject, identifier: String? = null): LoginResult {
+        val result = LoginResult.fromJson(json)
+        if (result is LoginResult.SignedIn) {
+            deviceTokens.remember(json.optStringOrNull("device_token"), result.user?.username, identifier)
+        }
+        return result
+    }
+
+    // --- getting back in without the password ---
+
+    /** Sends a code if [email] belongs to the account; returns the request token either way. */
+    suspend fun recoverEmailStart(identifier: String, email: String, locale: String): String =
+        call("POST", "/api/auth/recover/email", JSONObject().put("identifier", identifier).put("email", email).put("locale", locale)).optString("token")
+
+    /** Returns whether the account also needs its authenticator code. */
+    suspend fun recoverEmailVerify(token: String, code: String): Boolean =
+        call("POST", "/api/auth/recover/email/verify", JSONObject().put("token", token).put("code", code)).optBoolean("needs_authenticator")
+
+    suspend fun recoverEmailReset(token: String, newPassword: String, authenticatorCode: String) {
+        val body = JSONObject().put("token", token).put("new_password", newPassword).put("authenticator_code", authenticatorCode)
+        call("POST", "/api/auth/recover/email/reset", body)
+    }
+
+    /** "Ask our team for help": a support ticket the team can check against the account. Returns its number. */
+    suspend fun recoveryRequest(
+        username: String,
+        email: String,
+        accountAge: String,
+        lastSignIn: String,
+        apps: String,
+        message: String,
+        locale: String,
+        requestId: String,
+    ): String {
+        val body = JSONObject()
+            .put("username", username)
+            .put("email", email)
+            .put("account_age", accountAge)
+            .put("last_sign_in", lastSignIn)
+            .put("apps", apps)
+            .put("message", message)
+            .put("locale", locale)
+            .put("request_id", requestId)
+        return call("POST", "/api/support/recovery-requests", body).optString("ticket_id")
     }
 
     /**
@@ -234,8 +297,8 @@ class CnsApi(
 
     // --- plumbing ---
 
-    private suspend fun call(method: String, path: String, json: JSONObject? = null): JSONObject {
-        val response = transport.execute(method, path, json?.let(RequestBody::Json))
+    private suspend fun call(method: String, path: String, json: JSONObject? = null, headers: Map<String, String> = emptyMap()): JSONObject {
+        val response = transport.execute(method, path, json?.let(RequestBody::Json), headers = headers)
         if (!response.isSuccessful) throw ApiException.from(response)
         return response.json()
     }

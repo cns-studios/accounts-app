@@ -31,6 +31,7 @@ enum class NotificationEvent(val id: String, val events: Set<String>, @param:Str
     NewLogin("new_login", setOf("new_login"), R.string.notify_event_new_login),
     Password("password", setOf("password_changed", "admin_reset_requested", "admin_reset_used"), R.string.notify_event_password),
     Username("username", setOf("username_changed"), R.string.notify_event_username),
+    Email("email", setOf("email_changed"), R.string.notify_event_email),
     TwoFactor("2fa", setOf("2fa_enabled", "2fa_disabled"), R.string.notify_event_2fa),
     SecurityApp("security_app", setOf("require_app_enabled", "require_app_disabled"), R.string.notify_event_security_app),
     RecoveryPhrase("recovery_phrase", setOf("recovery_phrase_created", "recovery_phrase_removed", "recovery_phrase_used"), R.string.notify_event_recovery_phrase),

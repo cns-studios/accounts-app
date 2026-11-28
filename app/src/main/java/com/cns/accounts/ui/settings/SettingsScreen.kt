@@ -306,6 +306,33 @@ private fun ToggleGroup(
                 Text(stringResource(if (toggles.recoveryPhrase) R.string.manage else R.string.setup), style = RequestMetaText)
             }
         }
+        HorizontalDivider(color = colors.elevatedSurface, thickness = 2.dp)
+        // The email is added and changed on the website, where "confirm it's you" can ask for a code.
+        val context = LocalContext.current
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(stringResource(R.string.email_label), color = colors.onSurface, style = RequestMetaText)
+                Text(toggles.emailHint ?: stringResource(R.string.email_not_added), color = colors.mutedText, style = RequestCaptionText)
+            }
+            Button(
+                onClick = {
+                    runCatching {
+                        context.startActivity(
+                            android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("${com.cns.accounts.BuildConfig.CNS_ACCOUNTS_WEB_URL}/dashboard/profile")),
+                        )
+                    }
+                },
+                shape = RoundedCornerShape(11.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
+                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 10.dp),
+            ) {
+                Text(stringResource(if (toggles.emailHint != null) R.string.manage else R.string.setup), style = RequestMetaText)
+            }
+        }
     }
 }
 

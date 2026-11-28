@@ -55,6 +55,7 @@ class Notifier(private val appContext: Context) {
             "new_login" -> R.string.notify_new_login
             "password_changed" -> R.string.notify_password_changed
             "username_changed" -> R.string.notify_username_changed
+            "email_changed" -> R.string.notify_email_changed
             "2fa_enabled" -> R.string.notify_2fa_enabled
             "2fa_disabled" -> R.string.notify_2fa_disabled
             "require_app_enabled" -> R.string.notify_require_app_enabled

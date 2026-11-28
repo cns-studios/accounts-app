@@ -116,10 +116,15 @@ fun LoginScreen(
     onSubmitRecovery: () -> Unit = {},
     // Set while this screen adds another account on top of a signed-in app: a way back to it.
     onCancelAdding: (() -> Unit)? = null,
+    extra: LoginExtraActions = LoginExtraActions(),
 ) {
     val colors = LocalAppColors.current
     val step = when {
+        state.supportRequest -> LoginStep.RecoverSupport
+        state.emailRecovery != null -> LoginStep.RecoverEmail
+        state.recoveryChoices -> LoginStep.RecoverChoices
         state.recovering -> LoginStep.Recover
+        state.emailCodeHint != null -> LoginStep.EmailCode
         state.awaitingApproval -> LoginStep.Approval
         state.loginToken != null -> LoginStep.TwoFactor
         state.showCredentials -> LoginStep.Credentials
@@ -166,13 +171,35 @@ fun LoginScreen(
                     LoginStep.Recover -> RecoverStep(
                         state, onUsernameChange, onPhraseChange, onNewPasswordChange, onNewPasswordConfirmChange, onSubmitRecovery,
                     )
+                    LoginStep.EmailCode -> EmailCodeStep(state, onCodeChange, extra)
+                    LoginStep.RecoverChoices -> RecoverChoicesStep(state, extra)
+                    LoginStep.RecoverEmail -> RecoverEmailStep(state, onUsernameChange, onCodeChange, onNewPasswordChange, onNewPasswordConfirmChange, extra)
+                    LoginStep.RecoverSupport -> RecoverSupportStep(state, onUsernameChange, extra)
                 }
             }
         }
     }
 }
 
-private enum class LoginStep { Welcome, Credentials, TwoFactor, Approval, Recover }
+private enum class LoginStep { Welcome, Credentials, TwoFactor, EmailCode, Approval, RecoverChoices, Recover, RecoverEmail, RecoverSupport }
+
+/** The callbacks of the email code step and the ways back in. */
+data class LoginExtraActions(
+    val onEmailChange: (String) -> Unit = {},
+    val onSendEmailCode: () -> Unit = {},
+    val onSubmitEmailCode: () -> Unit = {},
+    val onChooseEmail: () -> Unit = {},
+    val onChoosePhrase: () -> Unit = {},
+    val onChooseSupport: () -> Unit = {},
+    val onSubmitRecoveryAddress: () -> Unit = {},
+    val onSubmitRecoveryCode: () -> Unit = {},
+    val onSubmitRecoveryPassword: () -> Unit = {},
+    val onAccountAgeChange: (String) -> Unit = {},
+    val onLastSignInChange: (String) -> Unit = {},
+    val onAppsChange: (String) -> Unit = {},
+    val onMessageChange: (String) -> Unit = {},
+    val onSubmitSupport: () -> Unit = {},
+)
 
 private val StepSpring = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 480f, visibilityThreshold = IntOffset.VisibilityThreshold)
 
@@ -266,7 +293,7 @@ private fun CredentialsStep(
         LoginField(
             value = state.username,
             onValueChange = onUsernameChange,
-            placeholder = stringResource(R.string.username_placeholder),
+            placeholder = stringResource(R.string.username_or_email_placeholder),
             kind = FieldKind.Username,
             enabled = !state.isBusy,
         )
@@ -338,7 +365,7 @@ private fun RecoverStep(
         LoginField(
             value = state.username,
             onValueChange = onUsernameChange,
-            placeholder = stringResource(R.string.username_placeholder),
+            placeholder = stringResource(R.string.username_or_email_placeholder),
             kind = FieldKind.Username,
             enabled = !state.isBusy,
         )
@@ -376,6 +403,162 @@ private fun RecoverStep(
             textAlign = TextAlign.Center,
         )
     }
+}
+
+/** A new device: the code from the account's email. Without it yet, the address comes first. */
+@Composable
+private fun EmailCodeStep(state: LoginUiState, onCodeChange: (String) -> Unit, extra: LoginExtraActions) {
+    Heading(
+        stringResource(R.string.email_code_title),
+        if (state.emailCodeSent) {
+            stringResource(R.string.email_code_sent_to, state.emailCodeHint.orEmpty())
+        } else {
+            stringResource(R.string.email_code_type_email, state.emailCodeHint.orEmpty())
+        },
+    )
+    ButtonColumn(modifier = rememberErrorShake(state.error)) {
+        if (!state.emailCodeSent) {
+            LoginField(
+                value = state.email,
+                onValueChange = extra.onEmailChange,
+                placeholder = stringResource(R.string.email_placeholder),
+                kind = FieldKind.Email,
+                enabled = !state.isBusy,
+                imeAction = ImeAction.Done,
+                onImeAction = extra.onSendEmailCode,
+            )
+            WithError(state) {
+                PillButton(stringResource(R.string.send_code), isBusy = state.isBusy, onClick = extra.onSendEmailCode)
+            }
+        } else {
+            LoginField(
+                value = state.code,
+                onValueChange = onCodeChange,
+                placeholder = stringResource(R.string.code_placeholder),
+                kind = FieldKind.Code,
+                enabled = !state.isBusy,
+                imeAction = ImeAction.Done,
+                onImeAction = extra.onSubmitEmailCode,
+            )
+            WithError(state) {
+                PillButton(stringResource(R.string.verify), isBusy = state.isBusy, onClick = extra.onSubmitEmailCode)
+            }
+            NoteText(stringResource(R.string.email_code_spam))
+        }
+    }
+}
+
+/** "Forgot your password?": plain choices instead of one form for everybody. */
+@Composable
+private fun RecoverChoicesStep(state: LoginUiState, extra: LoginExtraActions) {
+    Heading(stringResource(R.string.recover_choices_title), stringResource(R.string.recover_choices_subtitle))
+    ButtonColumn {
+        ChoiceButton(stringResource(R.string.recover_choice_email), stringResource(R.string.recover_choice_email_hint), !state.isBusy, extra.onChooseEmail)
+        ChoiceButton(stringResource(R.string.recover_choice_phrase), stringResource(R.string.recover_choice_phrase_hint), !state.isBusy, extra.onChoosePhrase)
+        ChoiceButton(stringResource(R.string.recover_choice_support), stringResource(R.string.recover_choice_support_hint), !state.isBusy, extra.onChooseSupport)
+    }
+}
+
+@Composable
+private fun ChoiceButton(title: String, hint: String, enabled: Boolean, onClick: () -> Unit) {
+    val colors = LocalAppColors.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(colors.surface)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Text(title, color = colors.onSurface, style = RequestMetaText)
+        Text(hint, color = colors.fieldPlaceholder, style = RequestCaptionText)
+    }
+}
+
+/** "Get a code by email": the account and its address, the code, then a new password. */
+@Composable
+private fun RecoverEmailStep(
+    state: LoginUiState,
+    onUsernameChange: (String) -> Unit,
+    onCodeChange: (String) -> Unit,
+    onNewPasswordChange: (String) -> Unit,
+    onNewPasswordConfirmChange: (String) -> Unit,
+    extra: LoginExtraActions,
+) {
+    when (state.emailRecovery) {
+        EmailRecoveryStage.Address -> {
+            Heading(stringResource(R.string.recover_choice_email), stringResource(R.string.recover_email_subtitle))
+            ButtonColumn(modifier = rememberErrorShake(state.error)) {
+                LoginField(state.username, onUsernameChange, stringResource(R.string.username_or_email_placeholder), FieldKind.Username, !state.isBusy)
+                LoginField(state.email, extra.onEmailChange, stringResource(R.string.email_placeholder), FieldKind.Email, !state.isBusy, ImeAction.Done, extra.onSubmitRecoveryAddress)
+                WithError(state) {
+                    PillButton(stringResource(R.string.send_code), isBusy = state.isBusy, onClick = extra.onSubmitRecoveryAddress)
+                }
+            }
+        }
+        EmailRecoveryStage.Code -> {
+            Heading(stringResource(R.string.recover_email_code_title), stringResource(R.string.recover_email_code_subtitle, state.email.trim()))
+            ButtonColumn(modifier = rememberErrorShake(state.error)) {
+                LoginField(state.code, onCodeChange, stringResource(R.string.code_placeholder), FieldKind.Code, !state.isBusy, ImeAction.Done, extra.onSubmitRecoveryCode)
+                WithError(state) {
+                    PillButton(stringResource(R.string.verify), isBusy = state.isBusy, onClick = extra.onSubmitRecoveryCode)
+                }
+                NoteText(stringResource(R.string.email_code_spam))
+            }
+        }
+        else -> {
+            Heading(stringResource(R.string.recover_email_password_title), stringResource(R.string.recover_email_password_subtitle))
+            ButtonColumn(modifier = rememberErrorShake(state.error)) {
+                LoginField(state.newPassword, onNewPasswordChange, stringResource(R.string.new_password_placeholder), FieldKind.NewPassword, !state.isBusy)
+                LoginField(
+                    state.newPasswordConfirm, onNewPasswordConfirmChange, stringResource(R.string.confirm_password_placeholder), FieldKind.NewPassword, !state.isBusy,
+                    if (state.needsAuthenticator) ImeAction.Next else ImeAction.Done, extra.onSubmitRecoveryPassword,
+                )
+                if (state.needsAuthenticator) {
+                    NoteText(stringResource(R.string.recover_email_authenticator_hint))
+                    LoginField(state.code, onCodeChange, stringResource(R.string.code_placeholder), FieldKind.Code, !state.isBusy, ImeAction.Done, extra.onSubmitRecoveryPassword)
+                }
+                WithError(state) {
+                    PillButton(stringResource(R.string.recover_email_save), isBusy = state.isBusy, onClick = extra.onSubmitRecoveryPassword)
+                }
+            }
+        }
+    }
+}
+
+/** "Ask our team for help": the account, an address for the answer, and a few optional facts. */
+@Composable
+private fun RecoverSupportStep(state: LoginUiState, onUsernameChange: (String) -> Unit, extra: LoginExtraActions) {
+    val ticket = state.supportTicket
+    if (ticket != null) {
+        Heading(stringResource(R.string.recover_support_done_title), stringResource(R.string.recover_support_done_text, ticket))
+        return
+    }
+    Heading(stringResource(R.string.recover_choice_support), stringResource(R.string.recover_support_subtitle))
+    ButtonColumn(modifier = rememberErrorShake(state.error)) {
+        LoginField(state.username, onUsernameChange, stringResource(R.string.username_placeholder), FieldKind.Username, !state.isBusy)
+        LoginField(state.email, extra.onEmailChange, stringResource(R.string.recover_support_email), FieldKind.Email, !state.isBusy)
+        NoteText(stringResource(R.string.recover_support_optional))
+        LoginField(state.accountAge, extra.onAccountAgeChange, stringResource(R.string.recover_support_account_age), FieldKind.Text, !state.isBusy)
+        LoginField(state.lastSignIn, extra.onLastSignInChange, stringResource(R.string.recover_support_last_sign_in), FieldKind.Text, !state.isBusy)
+        LoginField(state.apps, extra.onAppsChange, stringResource(R.string.recover_support_apps), FieldKind.Text, !state.isBusy)
+        LoginField(state.message, extra.onMessageChange, stringResource(R.string.recover_support_message), FieldKind.Text, !state.isBusy, ImeAction.Done, extra.onSubmitSupport)
+        WithError(state) {
+            PillButton(stringResource(R.string.recover_support_send), isBusy = state.isBusy, onClick = extra.onSubmitSupport)
+        }
+    }
+}
+
+@Composable
+private fun NoteText(text: String) {
+    Text(
+        text,
+        modifier = Modifier.fillMaxWidth(),
+        color = LocalAppColors.current.fieldPlaceholder,
+        style = RequestCaptionText,
+        textAlign = TextAlign.Center,
+    )
 }
 
 /** A quiet text action under a step's button. */

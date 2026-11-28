@@ -26,6 +26,8 @@ data class AccountUser(
     val recoveryPhraseCreatedAt: Instant? = null,
     /** Changes to the terms or the privacy policy the account has not confirmed yet. */
     val legal: LegalState? = null,
+    /** The account's email as a hint ("m•••@gmail.com"); auth-v2 keeps only a hash of it. */
+    val emailHint: String? = null,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("id", id)
@@ -39,6 +41,7 @@ data class AccountUser(
         .put("recovery_phrase_enabled", recoveryPhraseEnabled)
         .put("recovery_phrase_created_at", recoveryPhraseCreatedAt?.toString() ?: JSONObject.NULL)
         .put("legal", legal?.toJson() ?: JSONObject.NULL)
+        .put("email", emailHint?.let { JSONObject().put("hint", it) } ?: JSONObject.NULL)
 
     companion object {
         fun fromJson(json: JSONObject) = AccountUser(
@@ -51,6 +54,7 @@ data class AccountUser(
             totpEnabledAt = json.optInstant("totp_enabled_at"),
             requireAppApproval = json.optBoolean("require_app_approval"),
             recoveryPhraseEnabled = json.optBoolean("recovery_phrase_enabled"),
+            emailHint = json.optJSONObject("email")?.optStringOrNull("hint")?.takeIf { it.isNotBlank() },
             recoveryPhraseCreatedAt = json.optInstant("recovery_phrase_created_at"),
             legal = LegalState.fromJson(json.optJSONObject("legal")),
         )
@@ -84,6 +88,12 @@ sealed interface LoginResult {
      */
     data class ApprovalRequired(val approval: ApprovalChallenge, val loginToken: String?) : LoginResult
 
+    /**
+     * A sign-in on a device the account never used: it waits for a code from the account's email.
+     * [codeSent]: the address was typed to sign in, so the code is already on its way.
+     */
+    data class EmailCodeRequired(val loginToken: String, val emailHint: String, val codeSent: Boolean) : LoginResult
+
     companion object {
         fun fromJson(json: JSONObject): LoginResult {
             val approval = json.optJSONObject("approval")
@@ -91,6 +101,8 @@ sealed interface LoginResult {
                 json.optBoolean("requires_approval") && approval != null ->
                     ApprovalRequired(ApprovalChallenge.fromJson(approval), json.optStringOrNull("login_token"))
                 json.optBoolean("requires_2fa") -> TwoFactorRequired(json.optString("login_token"))
+                json.optBoolean("requires_email_code") ->
+                    EmailCodeRequired(json.optString("login_token"), json.optString("email_hint"), json.optBoolean("email_code_sent"))
                 else -> SignedIn(TokenPair.fromJson(json), json.optJSONObject("user")?.let(AccountUser::fromJson))
             }
         }

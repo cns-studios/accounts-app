@@ -207,4 +207,19 @@ class ApiModelsTest {
         assertFalse(text.contains("setup-token-xyz"))
         assertEquals("RecoveryPhraseDraft(12 words)", text)
     }
+
+    @Test
+    fun emailCodeStepOfASignIn() {
+        val json = JSONObject().put("requires_email_code", true).put("login_token", "lt").put("email_hint", "m•••@gmail.com").put("email_code_sent", true)
+        val result = LoginResult.fromJson(json)
+        assertEquals(LoginResult.EmailCodeRequired("lt", "m•••@gmail.com", codeSent = true), result)
+    }
+
+    @Test
+    fun emailHintSurvivesTheCache() {
+        val user = AccountUser.fromJson(JSONObject().put("id", 7).put("username", "maria").put("email", JSONObject().put("hint", "m•••@web.de")))
+        assertEquals("m•••@web.de", user.emailHint)
+        assertEquals("m•••@web.de", AccountUser.fromJson(user.toJson()).emailHint)
+        assertNull(AccountUser.fromJson(JSONObject().put("id", 7).put("email", JSONObject().put("suggestion", "x•••@y.z"))).emailHint)
+    }
 }

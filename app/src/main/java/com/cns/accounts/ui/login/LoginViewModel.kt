@@ -20,6 +20,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+enum class EmailRecoveryStage { Address, Code, Password }
+
 @Immutable
 data class LoginUiState(
     val username: String = "",
@@ -34,8 +36,26 @@ data class LoginUiState(
     val usingFallback: Boolean = false,
     // false: the welcome page (Log In / Create Account); true: the username/password form.
     val showCredentials: Boolean = false,
-    // "Lost your password or phone?": username + recovery phrase + a new password.
+    // A sign-in on a new device: a code from the account's email. Non-null while that step shows
+    // ([loginToken] is the sign-in); [emailCodeSent] once the code went out.
+    val emailCodeHint: String? = null,
+    val emailCodeSent: Boolean = false,
+    // "Forgot your password?": the choices (code by email, recovery phrase, ask our team).
+    val recoveryChoices: Boolean = false,
+    // The recovery phrase form: username + recovery phrase + a new password.
     val recovering: Boolean = false,
+    // "Get a code by email": the address, then the code, then a new password.
+    val emailRecovery: EmailRecoveryStage? = null,
+    val email: String = "",
+    val recoverToken: String = "",
+    val needsAuthenticator: Boolean = false,
+    // "Ask our team for help": a few optional answers, then the request number.
+    val supportRequest: Boolean = false,
+    val accountAge: String = "",
+    val lastSignIn: String = "",
+    val apps: String = "",
+    val message: String = "",
+    val supportTicket: String? = null,
     val phrase: String = "",
     val newPassword: String = "",
     val newPasswordConfirm: String = "",
@@ -62,12 +82,162 @@ class LoginViewModel(private val container: AppContainer) : ViewModel() {
     fun updatePhrase(value: String) = _uiState.update { it.copy(phrase = value, error = null) }
     fun updateNewPassword(value: String) = _uiState.update { it.copy(newPassword = value, error = null) }
     fun updateNewPasswordConfirm(value: String) = _uiState.update { it.copy(newPasswordConfirm = value, error = null) }
+    fun updateEmail(value: String) = _uiState.update { it.copy(email = value, error = null) }
+    fun updateAccountAge(value: String) = _uiState.update { it.copy(accountAge = value, error = null) }
+    fun updateLastSignIn(value: String) = _uiState.update { it.copy(lastSignIn = value, error = null) }
+    fun updateApps(value: String) = _uiState.update { it.copy(apps = value, error = null) }
+    fun updateMessage(value: String) = _uiState.update { it.copy(message = value, error = null) }
 
-    /** "Lost your password or phone?" from the sign-in form or the 2FA step. */
+    /** "Forgot your password?" from the sign-in form or the 2FA step: the ways back in. */
     fun showRecovery() {
         if (_uiState.value.isBusy) return
         approvalJob?.cancel()
-        _uiState.update { LoginUiState(username = it.username, showCredentials = true, recovering = true) }
+        _uiState.update { LoginUiState(username = it.username, showCredentials = true, recoveryChoices = true) }
+    }
+
+    fun chooseRecoveryPhrase() = _uiState.update { it.copy(recoveryChoices = false, recovering = true, error = null) }
+
+    fun chooseEmailRecovery() = _uiState.update {
+        val typed = it.username.trim()
+        it.copy(recoveryChoices = false, emailRecovery = EmailRecoveryStage.Address, email = if ('@' in typed) typed else it.email, error = null)
+    }
+
+    fun chooseSupport() = _uiState.update {
+        val typed = it.username.trim()
+        it.copy(recoveryChoices = false, supportRequest = true, email = if ('@' in typed) typed else it.email, error = null)
+    }
+
+    /** Sends the recovery code. The answer is the same whether or not the address matched. */
+    fun submitEmailRecoveryAddress() {
+        val state = _uiState.value
+        if (state.isBusy) return
+        if (state.username.isBlank() || state.email.isBlank()) {
+            _uiState.update { it.copy(error = UserMessage(resId = R.string.fill_all_fields)) }
+            return
+        }
+        _uiState.update { it.copy(isBusy = true, error = null) }
+        viewModelScope.launch {
+            runCatching { container.api.recoverEmailStart(state.username.trim(), state.email.trim(), locale()) }
+                .onSuccess { token -> _uiState.update { it.copy(isBusy = false, recoverToken = token, code = "", emailRecovery = EmailRecoveryStage.Code) } }
+                .onFailure { error -> _uiState.update { it.copy(isBusy = false, error = recoveryMessage(error)) } }
+        }
+    }
+
+    fun submitEmailRecoveryCode() {
+        val state = _uiState.value
+        if (state.isBusy) return
+        if (state.code.length != 6) {
+            _uiState.update { it.copy(error = UserMessage(resId = R.string.fill_all_fields)) }
+            return
+        }
+        _uiState.update { it.copy(isBusy = true, error = null) }
+        viewModelScope.launch {
+            runCatching { container.api.recoverEmailVerify(state.recoverToken, state.code) }
+                .onSuccess { needs ->
+                    _uiState.update { it.copy(isBusy = false, needsAuthenticator = needs, code = "", emailRecovery = EmailRecoveryStage.Password) }
+                }
+                .onFailure { error -> _uiState.update { it.copy(isBusy = false, code = "", error = recoveryMessage(error)) } }
+        }
+    }
+
+    /** The new password (plus the authenticator code when the account has one). Signs every device out. */
+    fun submitEmailRecoveryPassword() {
+        val state = _uiState.value
+        if (state.isBusy) return
+        val problem = when {
+            state.newPassword.length < 12 -> R.string.password_too_short
+            state.newPassword != state.newPasswordConfirm -> R.string.passwords_dont_match
+            state.needsAuthenticator && state.code.length != 6 -> R.string.recover_email_authenticator_needed
+            else -> null
+        }
+        if (problem != null) {
+            _uiState.update { it.copy(error = UserMessage(resId = problem)) }
+            return
+        }
+        _uiState.update { it.copy(isBusy = true, error = null) }
+        viewModelScope.launch {
+            runCatching { container.api.recoverEmailReset(state.recoverToken, state.newPassword, state.code) }
+                .onSuccess {
+                    _uiState.value = LoginUiState(username = state.username.trim(), showCredentials = true)
+                    container.messages.show(R.string.recover_email_done)
+                }
+                .onFailure { error -> _uiState.update { it.copy(isBusy = false, error = recoveryMessage(error)) } }
+        }
+    }
+
+    /** "Ask our team for help". */
+    fun submitSupportRequest() {
+        val state = _uiState.value
+        if (state.isBusy) return
+        if (state.username.isBlank() || state.email.isBlank()) {
+            _uiState.update { it.copy(error = UserMessage(resId = R.string.fill_all_fields)) }
+            return
+        }
+        _uiState.update { it.copy(isBusy = true, error = null) }
+        viewModelScope.launch {
+            runCatching {
+                container.api.recoveryRequest(
+                    username = state.username.trim(),
+                    email = state.email.trim(),
+                    accountAge = state.accountAge.trim(),
+                    lastSignIn = state.lastSignIn.trim(),
+                    apps = state.apps.trim(),
+                    message = state.message.trim(),
+                    locale = locale(),
+                    requestId = requestId,
+                )
+            }
+                .onSuccess { ticket -> _uiState.update { it.copy(isBusy = false, supportTicket = ticket) } }
+                .onFailure { error -> _uiState.update { it.copy(isBusy = false, error = recoveryMessage(error)) } }
+        }
+    }
+
+    // One request id per form, so a retry after a lost answer finds the same ticket.
+    private val requestId = java.util.UUID.randomUUID().toString()
+
+    /** The sign-in code step: type the address first when the code did not go out yet. */
+    fun sendEmailCode() {
+        val state = _uiState.value
+        val loginToken = state.loginToken ?: return
+        if (state.isBusy) return
+        if (state.email.isBlank()) {
+            _uiState.update { it.copy(error = UserMessage(resId = R.string.fill_all_fields)) }
+            return
+        }
+        _uiState.update { it.copy(isBusy = true, error = null) }
+        viewModelScope.launch {
+            runCatching { container.api.loginEmailSend(loginToken, state.email.trim(), locale()) }
+                .onSuccess { _uiState.update { it.copy(isBusy = false, emailCodeSent = true, code = "") } }
+                .onFailure { error -> _uiState.update { it.copy(isBusy = false, error = recoveryMessage(error)) } }
+        }
+    }
+
+    fun submitEmailCode() {
+        val state = _uiState.value
+        val loginToken = state.loginToken ?: return
+        if (state.isBusy) return
+        if (state.code.length != 6) {
+            _uiState.update { it.copy(error = UserMessage(resId = R.string.fill_all_fields)) }
+            return
+        }
+        _uiState.update { it.copy(isBusy = true, error = null) }
+        viewModelScope.launch {
+            runCatching { container.api.loginEmailVerify(loginToken, state.code) }
+                .onSuccess(::handleResult)
+                .onFailure { error -> _uiState.update { it.copy(isBusy = false, code = "", error = recoveryMessage(error)) } }
+        }
+    }
+
+    private fun locale(): String = java.util.Locale.getDefault().toLanguageTag()
+
+    private fun recoveryMessage(error: Throwable): UserMessage = when ((error as? ApiException)?.code) {
+        "invalid_email_code", "recover_email_invalid", "login_email_failed" -> UserMessage(resId = R.string.email_code_wrong)
+        "email_code_limited", "too_many_attempts", "rate_limited" -> UserMessage(resId = R.string.email_code_wait)
+        "invalid_email", "invalid_ticket" -> UserMessage(resId = R.string.email_invalid)
+        "authenticator_required" -> UserMessage(resId = R.string.recover_email_authenticator_needed)
+        "invalid_code" -> UserMessage(resId = R.string.two_factor_failed)
+        "weak_password" -> UserMessage(resId = R.string.password_too_short)
+        else -> error.toUserMessage()
     }
 
     /**
@@ -164,7 +334,11 @@ class LoginViewModel(private val container: AppContainer) : ViewModel() {
         val state = _uiState.value
         if (state.awaitingApproval) approvalJob?.cancel() else if (state.isBusy) return
         _uiState.value = when {
-            state.recovering || state.loginToken != null || state.awaitingApproval -> LoginUiState(username = state.username, showCredentials = true)
+            // From one of the ways back in to the list of them.
+            state.recovering || state.supportRequest || state.emailRecovery == EmailRecoveryStage.Address ->
+                LoginUiState(username = state.username, showCredentials = true, recoveryChoices = true)
+            state.emailRecovery != null -> state.copy(emailRecovery = EmailRecoveryStage.Address, code = "", error = null)
+            state.recoveryChoices || state.loginToken != null || state.awaitingApproval -> LoginUiState(username = state.username, showCredentials = true)
             else -> LoginUiState(username = state.username)
         }
     }
@@ -189,6 +363,18 @@ class LoginViewModel(private val container: AppContainer) : ViewModel() {
                 }
             }
             is LoginResult.ApprovalRequired -> awaitApproval(result.approval, result.loginToken)
+            is LoginResult.EmailCodeRequired -> _uiState.update {
+                val typed = it.username.trim()
+                it.copy(
+                    loginToken = result.loginToken,
+                    emailCodeHint = result.emailHint,
+                    emailCodeSent = result.codeSent,
+                    email = if ('@' in typed) typed else "",
+                    password = "",
+                    code = "",
+                    isBusy = false,
+                )
+            }
         }
     }
 
