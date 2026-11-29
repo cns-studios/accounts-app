@@ -496,6 +496,8 @@
     <string name="event_password_reset_email_hint">Nouveau mot de passe défini, tous les appareils déconnectés</string>
     <string name="approval_subject_email_change">Changement d\'e-mail</string>
     <string name="request_email_change">Changer l\'e-mail</string>
+    <string name="approval_subject_email_add">Ajout d\'un e-mail</string>
+    <string name="request_email_add">Ajouter l\'e-mail</string>
     <string name="notify_email_changed">Votre e-mail CNS a été modifié</string>
     <string name="notify_event_email">Changements d\'e-mail</string>
     <string name="verify_cancelled">Non confirmé. Rien n\'a été modifié.</string>

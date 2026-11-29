@@ -65,6 +65,7 @@ private val ApprovalSubjects = mapOf(
     "recovery_phrase_remove" to R.string.approval_subject_recovery_phrase_remove,
     "qr_login" to R.string.approval_subject_qr_login,
     "admin_credentials" to R.string.approval_subject_admin_credentials,
+    "email_add" to R.string.approval_subject_email_add,
     "email_change" to R.string.approval_subject_email_change,
     "passkey_add" to R.string.approval_subject_passkey_add,
     "passkey_remove" to R.string.approval_subject_passkey_remove,

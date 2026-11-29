@@ -523,6 +523,8 @@
     <string name="event_password_reset_email_hint">Neues Passwort gesetzt, alle Geräte abgemeldet</string>
     <string name="approval_subject_email_change">E-Mail-Änderung</string>
     <string name="request_email_change">E-Mail ändern</string>
+    <string name="approval_subject_email_add">E-Mail hinzufügen</string>
+    <string name="request_email_add">E-Mail hinzufügen</string>
     <string name="notify_email_changed">Deine CNS-E-Mail wurde geändert</string>
     <string name="notify_event_email">E-Mail-Änderungen</string>
     <string name="verify_cancelled">Nicht bestätigt. Es wurde nichts geändert.</string>

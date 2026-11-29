@@ -496,6 +496,8 @@
     <string name="event_password_reset_email_hint">Contraseña nueva, sesión cerrada en todos los dispositivos</string>
     <string name="approval_subject_email_change">Cambio de correo</string>
     <string name="request_email_change">Cambiar el correo</string>
+    <string name="approval_subject_email_add">Añadir un correo</string>
+    <string name="request_email_add">Añadir el correo</string>
     <string name="notify_email_changed">Tu correo de CNS ha cambiado</string>
     <string name="notify_event_email">Cambios de correo</string>
     <string name="verify_cancelled">No confirmado. No se ha cambiado nada.</string>

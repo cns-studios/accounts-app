@@ -496,6 +496,8 @@
     <string name="event_password_reset_email_hint">new password set, every device logged out</string>
     <string name="approval_subject_email_change">email change</string>
     <string name="request_email_change">email change</string>
+    <string name="approval_subject_email_add">adding an email</string>
+    <string name="request_email_add">add ur email</string>
     <string name="notify_email_changed">ur cns email got changed</string>
     <string name="notify_event_email">email changes</string>
     <string name="verify_cancelled">not confirmed. nothing changed</string>
